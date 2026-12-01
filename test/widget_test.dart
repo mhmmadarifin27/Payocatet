@@ -9,6 +9,7 @@ import 'package:flutter_application_1/models/transaction_type.dart';
 import 'package:flutter_application_1/providers/auth_provider.dart';
 import 'package:flutter_application_1/repositories/local_finance_repository.dart';
 import 'package:flutter_application_1/screens/auth_screen.dart';
+import 'package:flutter_application_1/screens/splash_screen.dart';
 
 void main() {
   testWidgets('Beranda Super-App PayoCatet tampil rapi dan input via CATAT berhasil', (
@@ -188,4 +189,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nama Lengkap'), findsOneWidget);
   });
+
+  testWidgets(
+    'SplashScreen animasi maskot tampil lebih dulu lalu mengarah ke Dashboard atau Login',
+    (WidgetTester tester) async {
+      // 1. Skenario sudah login -> Splash tampil dulu lalu masuk Dashboard
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          useCloudAuth: false,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.text('Halo! Payo Catet!'), findsOneWidget);
+
+      // Pertengahan animasi: maskot melompat berganti ke pose siap mencatat
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.text('Siap catat hari ini!'), findsOneWidget);
+
+      // Setelah animasi selesai -> otomatis masuk Dashboard
+      await tester.pumpAndSettle();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.text('CATAT'), findsOneWidget);
+
+      // 2. Skenario belum login -> Splash tampil dulu lalu masuk AuthScreen (Login)
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(isCloudEnabled: false),
+          child: const MaterialApp(
+            home: SplashGate(
+              child: AuthScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(SplashScreen), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.text('Masuk'), findsOneWidget);
+
+      // 3. Ketuk layar splash setelah fase masuk langsung melewati splash
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(isCloudEnabled: false),
+          child: const MaterialApp(
+            home: SplashGate(
+              key: ValueKey('skip_splash_gate'),
+              child: AuthScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.byType(SplashScreen), findsOneWidget);
+
+      await tester.tap(find.byType(SplashScreen));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.text('Masuk'), findsOneWidget);
+    },
+  );
 }

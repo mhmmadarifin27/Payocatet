@@ -12,6 +12,7 @@ import 'repositories/local_finance_repository.dart';
 import 'repositories/supabase_finance_repository.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_navigation.dart';
+import 'screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,10 +28,12 @@ class MainApp extends StatelessWidget {
     super.key,
     this.repository,
     this.useCloudAuth = true,
+    this.showSplash = true,
   });
 
   final FinanceRepository? repository;
   final bool useCloudAuth;
+  final bool showSplash;
 
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -171,11 +174,14 @@ class MainApp extends StatelessWidget {
             theme: _buildTheme(Brightness.light),
             darkTheme: _buildTheme(Brightness.dark),
             themeMode: themeProvider.themeMode,
-            home: authProvider.isAuthenticated
-                ? MainNavigation(
-                    key: ValueKey(authProvider.user?.id ?? 'local'),
-                  )
-                : const AuthScreen(),
+            home: SplashGate(
+              enabled: showSplash,
+              child: authProvider.isAuthenticated
+                  ? MainNavigation(
+                      key: ValueKey(authProvider.user?.id ?? 'local'),
+                    )
+                  : const AuthScreen(),
+            ),
           );
         },
       ),
