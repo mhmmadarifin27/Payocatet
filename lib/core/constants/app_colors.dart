@@ -3,17 +3,30 @@ import 'package:material_ui/material_ui.dart';
 class AppColors {
   AppColors._();
 
-  static const Color brandSeed = Color(0xFF0F766E); // Modern Emerald-Teal
+  // Identitas Visual PayoCatet (Tema Kuning Emas & Charcoal Dark)
+  static const Color goldenYellow = Color(0xFFF5B800);
+  static const Color goldenYellowDeep = Color(0xFFE0A400);
+  static const Color charcoalDark = Color(0xFF18181B);
+  static const Color charcoalCard = Color(0xFF202024);
+  static const Color softCream = Color(0xFFFEF3C7);
+  static const Color warmBackground = Color(0xFFFAF8F5);
+  static const Color darkBackground = Color(0xFF121215);
+  static const Color darkSurface = Color(0xFF1E1E24);
+  static const Color cardBorderLight = Color(0xFFECE7DD);
+  static const Color mutedText = Color(0xFF71717A);
+
+  // Warna Semantik Keuangan
+  static const Color brandSeed = goldenYellow;
   static const Color income = Color(0xFF10B981);
   static const Color expense = Color(0xFFEF4444);
-  static const Color budgetSafe = Color(0xFF10B981);
-  static const Color budgetWarning = Color(0xFFF59E0B);
+  static const Color budgetSafe = goldenYellow;
+  static const Color budgetWarning = Color(0xFFF97316);
   static const Color budgetDanger = Color(0xFFEF4444);
 
   static const List<String> categoryPaletteHex = [
     '#EF4444', // Coral Red
     '#F97316', // Orange
-    '#F59E0B', // Amber
+    '#F5B800', // Golden Yellow
     '#84CC16', // Lime
     '#10B981', // Emerald
     '#14B8A6', // Teal

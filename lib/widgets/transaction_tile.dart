@@ -12,12 +12,14 @@ class TransactionTile extends StatelessWidget {
     required this.category,
     required this.onTap,
     required this.onDismissed,
+    this.hideAmount = false,
   });
 
   final TransactionModel transaction;
   final CategoryModel? category;
   final VoidCallback onTap;
   final VoidCallback onDismissed;
+  final bool hideAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +32,11 @@ class TransactionTile extends StatelessWidget {
         transaction.note.trim().isNotEmpty ? transaction.note : categoryName;
     final isIncome = transaction.isIncome;
     final amountColor = isIncome ? AppColors.income : colorScheme.onSurface;
-    final signedAmount = isIncome
-        ? '+${Formatters.rupiah(transaction.amount)}'
-        : '-${Formatters.rupiah(transaction.amount)}';
+    final signedAmount = hideAmount
+        ? 'Rp •••••'
+        : (isIncome
+            ? '+${Formatters.rupiah(transaction.amount)}'
+            : '-${Formatters.rupiah(transaction.amount)}');
 
     return Dismissible(
       key: ValueKey('tx_${transaction.id}'),
@@ -67,55 +71,28 @@ class TransactionTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+                  color: accent.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: accent, size: 22),
+                child: Icon(icon, color: accent, size: 21),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            displayTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (transaction.isFromRecurring) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Rutin',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.onSecondaryContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       '$categoryName • ${transaction.paymentMethod}',
                       maxLines: 1,
@@ -124,6 +101,27 @@ class TransactionTile extends StatelessWidget {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (transaction.isFromRecurring) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldenYellow,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Rutin',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.charcoalDark,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

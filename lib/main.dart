@@ -33,20 +33,99 @@ class MainApp extends StatelessWidget {
   final bool useCloudAuth;
 
   ThemeData _buildTheme(Brightness brightness) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.brandSeed,
+    final isDark = brightness == Brightness.dark;
+    final baseScheme = ColorScheme.fromSeed(
+      seedColor: AppColors.goldenYellow,
       brightness: brightness,
     );
+
+    final colorScheme = isDark
+        ? baseScheme.copyWith(
+            primary: AppColors.goldenYellow,
+            onPrimary: AppColors.charcoalDark,
+            surface: AppColors.darkBackground,
+            surfaceContainerLow: AppColors.darkBackground,
+            surfaceContainerLowest: AppColors.darkSurface,
+          )
+        : baseScheme.copyWith(
+            primary: AppColors.goldenYellow,
+            onPrimary: AppColors.charcoalDark,
+            secondary: AppColors.charcoalDark,
+            onSecondary: Colors.white,
+            surface: AppColors.warmBackground,
+            surfaceContainerLow: AppColors.warmBackground,
+            surfaceContainerLowest: Colors.white,
+            outlineVariant: AppColors.cardBorderLight,
+          );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      scaffoldBackgroundColor:
+          isDark ? AppColors.darkBackground : AppColors.warmBackground,
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.goldenYellow,
+        foregroundColor: AppColors.charcoalDark,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: const TextStyle(
+          color: AppColors.charcoalDark,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
+        ),
+        iconTheme: const IconThemeData(color: AppColors.charcoalDark),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.goldenYellow,
+          foregroundColor: AppColors.charcoalDark,
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 15,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor:
+              isDark ? AppColors.goldenYellow : AppColors.charcoalDark,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: isDark ? Colors.white : AppColors.charcoalDark,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.charcoalDark;
+          }
+          return Colors.white;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.goldenYellow;
+          }
+          return isDark
+              ? Colors.white.withValues(alpha: 0.2)
+              : const Color(0xFFD4D4D8);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerLowest,
+        fillColor: isDark ? AppColors.darkSurface : Colors.white,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 14,
+          vertical: 15,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -54,15 +133,13 @@ class MainApp extends StatelessWidget {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-          ),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: colorScheme.primary,
-            width: 1.6,
+          borderSide: const BorderSide(
+            color: AppColors.goldenYellow,
+            width: 1.8,
           ),
         ),
       ),

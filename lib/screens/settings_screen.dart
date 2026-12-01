@@ -1,19 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/budget_dialog.dart';
-import '../widgets/profile_menu_section.dart';
 import 'categories_screen.dart';
 import 'edit_profile_screen.dart';
 import 'recurring_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _isSyncing = false;
 
   Future<void> _openEditProfile(
     BuildContext context,
@@ -37,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _showBudgetDialog(
+  Future<void> _openBudgetDialog(
     BuildContext context,
     FinanceProvider provider,
   ) async {
@@ -64,64 +71,27 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  void _showSupabaseInfoSheet(BuildContext context, bool isCloud) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.cloud_done_rounded,
-                    color: colorScheme.primary,
-                    size: 26,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    isCloud
-                        ? 'Tersambung ke Supabase Cloud'
-                        : 'Mode Lokal (Pengujian)',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                isCloud
-                    ? 'Seluruh transaksi, kategori kustom, jadwal rutin, dan budget bulanan PayoCatet otomatis tersimpan di database PostgreSQL Supabase dengan Row Level Security (RLS).'
-                    : 'Mode lokal aktif untuk pengujian offline tanpa koneksi Supabase.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: () => Navigator.of(sheetContext).pop(),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text('Mengerti'),
-              ),
-            ],
+  Future<void> _syncNow(FinanceProvider provider) async {
+    if (_isSyncing) return;
+    setState(() => _isSyncing = true);
+    try {
+      final generated = await provider.refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              generated > 0
+                  ? 'Sinkronisasi selesai & $generated transaksi rutin dicatat'
+                  : 'Data berhasil disinkronkan ke cloud',
+            ),
+            behavior: SnackBarBehavior.floating,
           ),
-        ),
-      ),
-    );
+        );
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -155,9 +125,20 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  String _formatLastSynced(DateTime? dt) {
+    if (dt == null) return 'Baru saja';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inHours < 1) return '${diff.inMinutes} menit lalu';
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return 'Pukul $hh:$mm';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
     final finance = context.watch<FinanceProvider>();
     final themeProvider = context.watch<ThemeProvider>();
@@ -169,290 +150,443 @@ class SettingsScreen extends StatelessWidget {
         finance.recurringTransactions.where((r) => r.isActive).length;
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLow,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surfaceContainerLow,
-        title: Text(
-          'Pengaturan',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        padding: const EdgeInsets.only(bottom: 36),
         children: [
-          _CompactProfileCard(
-            profile: profile,
-            onEditTap: () => _openEditProfile(context, finance),
-          ),
-          const SizedBox(height: 14),
-          Material(
-            color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => _showSupabaseInfoSheet(context, isCloud),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.cloud_done_outlined,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isCloud
-                                ? 'Supabase Cloud Sync Aktif'
-                                : 'Status Penyimpanan: Mode Lokal',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isCloud
-                                ? 'Data tersimpan aman & sinkron lintas HP'
-                                : 'Mode offline untuk pengujian lokal',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: colorScheme.primary,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          ProfileMenuSection(
-            title: 'Keuangan & Otomatisasi',
+          // Header Kuning Emas Melengkung + Kartu Profil Mengambang (Layar 8 PDF)
+          Stack(
             children: [
-              ProfileMenuItem(
-                icon: Icons.track_changes_rounded,
-                title: 'Budget Bulanan',
-                subtitle: finance.monthlyBudget > 0
-                    ? Formatters.rupiah(finance.monthlyBudget)
-                    : 'Belum diatur',
-                iconColor: const Color(0xFF0F766E),
-                onTap: () => _showBudgetDialog(context, finance),
-              ),
-              ProfileMenuItem(
-                icon: Icons.category_outlined,
-                title: 'Kelola Kategori',
-                subtitle: '$activeCategoryCount kategori aktif',
-                iconColor: const Color(0xFFF59E0B),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const CategoriesScreen()),
+              Container(
+                height: 158,
+                decoration: const BoxDecoration(
+                  color: AppColors.goldenYellow,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(28),
+                  ),
                 ),
               ),
-              ProfileMenuItem(
-                icon: Icons.autorenew_rounded,
-                title: 'Transaksi Rutin',
-                subtitle: '$activeRecurringCount jadwal otomatis aktif',
-                iconColor: const Color(0xFF3B82F6),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RecurringScreen()),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Saya',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.charcoalDark,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: colorScheme.outlineVariant
+                                .withValues(alpha: isDark ? 0.3 : 0.7),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black
+                                  .withValues(alpha: isDark ? 0.25 : 0.06),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.charcoalDark,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    profile.initials,
+                                    style: const TextStyle(
+                                      color: AppColors.goldenYellow,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        profile.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      if (profile.email.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          profile.email,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit Profil',
+                                  onPressed: () =>
+                                      _openEditProfile(context, finance),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.goldenYellow
+                                        .withValues(alpha: 0.14)
+                                    : AppColors.softCream,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.cloud_done_rounded,
+                                    size: 16,
+                                    color: AppColors.income,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    isCloud
+                                        ? 'Tersinkron ke Supabase'
+                                        : 'Mode Pengujian Lokal',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? Colors.white
+                                          : AppColors.charcoalDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          ProfileMenuSection(
-            title: 'Preferensi Aplikasi',
-            children: [
-              ProfileMenuItem(
-                icon: Icons.person_outline_rounded,
-                title: 'Edit Profil Akun',
-                subtitle: profile.email,
-                iconColor: const Color(0xFF0EA5E9),
-                onTap: () => _openEditProfile(context, finance),
-              ),
-              ProfileToggleItem(
-                icon: themeProvider.isDarkMode
-                    ? Icons.dark_mode_rounded
-                    : Icons.light_mode_outlined,
-                title: 'Mode Gelap',
-                subtitle: themeProvider.isDarkMode
-                    ? 'Tema gelap aktif'
-                    : 'Tema terang aktif',
-                iconColor: const Color(0xFF8B5CF6),
-                value: themeProvider.isDarkMode,
-                onChanged: themeProvider.setDarkMode,
-              ),
-              ProfileMenuItem(
-                icon: Icons.info_outline_rounded,
-                title: 'Tentang PayoCatet',
-                trailingText: 'v1.1.0',
-                iconColor: const Color(0xFF64748B),
-                onTap: () {
-                  showAboutDialog(
-                    context: context,
-                    applicationName: 'PayoCatet',
-                    applicationVersion: '1.1.0',
-                    applicationLegalese:
-                        'Aplikasi pencatat keuangan pribadi cepat, bersih, dan siap sinkronisasi Supabase.',
-                  );
-                },
-              ),
-            ],
-          ),
-          if (isCloud) ...[
-            const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: () => _confirmLogout(context),
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('Keluar Akun'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colorScheme.error,
-                side: BorderSide(
-                  color: colorScheme.error.withValues(alpha: 0.4),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 8),
+                  child: Text(
+                    'Preferensi Keuangan',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-                backgroundColor:
-                    colorScheme.errorContainer.withValues(alpha: 0.16),
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      _SettingsRow(
+                        title: 'Budget Bulanan',
+                        trailingValue: finance.monthlyBudget > 0
+                            ? Formatters.rupiah(finance.monthlyBudget)
+                            : 'Belum diatur',
+                        onTap: () => _openBudgetDialog(context, finance),
+                      ),
+                      _rowDivider(colorScheme),
+                      _SettingsRow(
+                        title: 'Kelola Kategori',
+                        subtitle: '$activeCategoryCount kategori aktif',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const CategoriesScreen(),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colorScheme),
+                      _SettingsRow(
+                        title: 'Transaksi Rutin',
+                        subtitle: '$activeRecurringCount jadwal aktif',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RecurringScreen(),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colorScheme),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Mode Gelap',
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    themeProvider.isDarkMode
+                                        ? 'Tema gelap aktif'
+                                        : 'Tema terang aktif',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: themeProvider.isDarkMode,
+                              onChanged: themeProvider.setDarkMode,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          Text(
-            'PayoCatet v1.1.0 • Flutter Material 3',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 8),
+                  child: Text(
+                    'Akun & Data',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      InkWell(
+                        onTap: () => _syncNow(finance),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Sinkronkan Sekarang',
+                                      style:
+                                          theme.textTheme.bodyLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Terakhir: ${_formatLastSynced(finance.lastSyncedAt)}',
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _isSyncing
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.sync_rounded, size: 22),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (isCloud) ...[
+                        _rowDivider(colorScheme),
+                        InkWell(
+                          onTap: () => _confirmLogout(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 15,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Keluar',
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.logout_rounded,
+                                  size: 21,
+                                  color: colorScheme.error,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'PayoCatet v1.2.0 • Flutter + Supabase',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _rowDivider(ColorScheme colorScheme) {
+    return Divider(
+      height: 1,
+      indent: 16,
+      endIndent: 16,
+      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+    );
+  }
 }
 
-class _CompactProfileCard extends StatelessWidget {
-  const _CompactProfileCard({
-    required this.profile,
-    required this.onEditTap,
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.trailingValue,
   });
 
-  final UserProfile profile;
-  final VoidCallback onEditTap;
+  final String title;
+  final String? subtitle;
+  final String? trailingValue;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  profile.avatarColor,
-                  profile.avatarColor.withValues(alpha: 0.75),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            alignment: Alignment.center,
-            child: Text(
-              profile.initials,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+            if (trailingValue != null) ...[
+              Text(
+                trailingValue!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
+              const SizedBox(width: 6),
+            ],
+            Icon(
+              Icons.chevron_right_rounded,
+              color: colorScheme.onSurfaceVariant,
+              size: 22,
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        profile.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    if (profile.isVerified) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 17,
-                        color: colorScheme.primary,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  profile.email,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (profile.location.isNotEmpty)
-                  Text(
-                    profile.location,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          IconButton.filledTonal(
-            tooltip: 'Edit Profil',
-            onPressed: onEditTap,
-            icon: const Icon(Icons.edit_outlined, size: 19),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

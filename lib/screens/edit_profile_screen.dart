@@ -97,7 +97,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         actions: [
           TextButton(
             onPressed: _saveProfile,
-            child: const Text('Simpan'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF18181B),
+            ),
+            child: const Text(
+              'Simpan',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(width: 8),
         ],

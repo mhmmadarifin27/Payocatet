@@ -103,6 +103,28 @@ class Formatters {
     return '${_monthsFull[date.month - 1]} ${date.year}';
   }
 
+  static String monthShortYearId(DateTime date) {
+    return '${_monthsShort[date.month - 1]} ${date.year}';
+  }
+
+  static String compactRupiah(int amount) {
+    final abs = amount.abs();
+    final prefix = amount < 0 ? '-Rp ' : 'Rp ';
+    if (abs >= 1000000000) {
+      final val = (abs / 1000000000).toStringAsFixed(2).replaceAll('.', ',');
+      return '$prefix$val M';
+    }
+    if (abs >= 1000000) {
+      final val = (abs / 1000000).toStringAsFixed(2).replaceAll('.', ',');
+      return '$prefix${val.replaceFirst(RegExp(r',?0+$'), '')} Jt';
+    }
+    if (abs >= 100000) {
+      final val = (abs / 1000).round();
+      return '$prefix$val Rb';
+    }
+    return rupiah(amount);
+  }
+
   static String shortDateId(DateTime date) {
     return '${date.day} ${_monthsShort[date.month - 1]} ${date.year}';
   }

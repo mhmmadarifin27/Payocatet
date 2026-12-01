@@ -20,6 +20,10 @@ class RecurringScreen extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
       builder: (_) => _RecurringFormSheet(existing: existing),
     );
   }
@@ -70,18 +74,18 @@ class RecurringScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
     final provider = context.watch<FinanceProvider>();
     final items = provider.recurringTransactions;
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLow,
       appBar: AppBar(
-        backgroundColor: colorScheme.surfaceContainerLow,
         title: const Text('Transaksi Rutin'),
+        centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Periksa jadwal jatuh tempo sekarang',
+            tooltip: 'Periksa jatuh tempo sekarang',
             onPressed: () async {
               final count = await provider.runRecurringCatchUp();
               if (!context.mounted) return;
@@ -100,61 +104,109 @@ class RecurringScreen extends StatelessWidget {
             },
             icon: const Icon(Icons.sync_rounded),
           ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Jadwal Baru'),
-      ),
-      body: items.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.autorenew_rounded,
-                      size: 56,
-                      color: colorScheme.primary.withValues(alpha: 0.7),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Belum ada transaksi rutin',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tambahkan kos, internet, langganan, atau gaji bulanan agar tercatat otomatis saat jatuh tempo.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => _openForm(context),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: AppColors.charcoalDark,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: Colors.white,
+                  size: 20,
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
+        children: [
+          // Banner Informasi Soft Cream (#FEF3C7) sesuai Layar 7 PDF
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.goldenYellow.withValues(alpha: 0.14)
+                  : AppColors.softCream,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.goldenYellow.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.event_repeat_rounded,
+                  size: 22,
+                  color: isDark ? AppColors.goldenYellow : AppColors.charcoalDark,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Otomatis dicatat saat tanggal jatuh tempo tiba tanpa duplikasi.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : AppColors.charcoalDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (items.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.autorenew_rounded,
+                    size: 52,
+                    color: AppColors.goldenYellowDeep,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Belum ada transaksi rutin',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tambahkan kos, paket internet, langganan, atau gaji bulanan lewat tombol + di pojok kanan atas.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final cat = provider.categoryById(item.categoryId);
-                final accent = cat?.color ?? const Color(0xFF64748B);
-                final isIncome = item.type == TransactionType.income;
-
-                return Container(
+          else
+            ...items.map((item) {
+              final cat = provider.categoryById(item.categoryId);
+              final isIncome = item.type == TransactionType.income;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.7),
                     ),
                   ),
                   child: InkWell(
@@ -162,23 +214,27 @@ class RecurringScreen extends StatelessWidget {
                     onTap: () => _openForm(context, existing: item),
                     onLongPress: () => _confirmDelete(context, item),
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
                       child: Row(
                         children: [
                           Container(
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: accent.withValues(
-                                alpha: item.isActive ? 0.14 : 0.07,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
+                              color: item.isActive
+                                  ? AppColors.goldenYellow
+                                  : colorScheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
                             ),
                             child: Icon(
                               cat?.icon ?? Icons.autorenew_rounded,
                               color: item.isActive
-                                  ? accent
+                                  ? AppColors.charcoalDark
                                   : colorScheme.onSurfaceVariant,
+                              size: 22,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -186,53 +242,27 @@ class RecurringScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        item.note.isNotEmpty
-                                            ? item.note
-                                            : (cat?.name ?? 'Transaksi Rutin'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style:
-                                            theme.textTheme.bodyLarge?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: item.isActive
-                                              ? null
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: colorScheme
-                                            .surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        item.frequency.label,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
                                 Text(
-                                  '${isIncome ? '+' : '-'}${Formatters.rupiah(item.amount)} • ${item.paymentMethod}',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                  item.note.isNotEmpty
+                                      ? item.note
+                                      : (cat?.name ?? 'Transaksi Rutin'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: item.isActive
+                                        ? null
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${isIncome ? '+' : ''}${Formatters.rupiah(item.amount)} • ${item.frequency.label}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: isIncome
                                         ? AppColors.income
-                                        : AppColors.expense,
+                                        : colorScheme.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -240,40 +270,27 @@ class RecurringScreen extends StatelessWidget {
                                   item.isActive
                                       ? 'Berikutnya: ${Formatters.shortDateId(item.nextRunDate)}'
                                       : 'Dijeda',
-                                  style: theme.textTheme.bodySmall?.copyWith(
+                                  style: theme.textTheme.labelSmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Switch(
-                                value: item.isActive,
-                                onChanged: (val) => provider
-                                    .toggleRecurringActive(item, val),
-                              ),
-                              IconButton(
-                                tooltip: 'Hapus jadwal',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _confirmDelete(context, item),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 18,
-                                  color: colorScheme.error,
-                                ),
-                              ),
-                            ],
+                          Switch(
+                            value: item.isActive,
+                            onChanged: (val) =>
+                                provider.toggleRecurringActive(item, val),
                           ),
                         ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 }
@@ -381,7 +398,8 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final provider = context.watch<FinanceProvider>();
+    final colorScheme = theme.colorScheme;
+    final provider = context.read<FinanceProvider>();
     final cats = provider.activeCategories(type: _type);
     if (cats.isNotEmpty && !cats.any((c) => c.id == _categoryId)) {
       _categoryId = cats.first.id;
@@ -397,11 +415,30 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _isEditing ? 'Edit Jadwal Rutin' : 'Tambah Jadwal Rutin',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              Row(
+                children: [
+                  Text(
+                    _isEditing ? 'Edit Jadwal Rutin' : 'Tambah Jadwal Rutin',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_isEditing)
+                    IconButton(
+                      tooltip: 'Hapus jadwal',
+                      onPressed: () async {
+                        await context
+                            .read<FinanceProvider>()
+                            .deleteRecurring(widget.existing!.id);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colorScheme.error,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 14),
               SegmentedButton<TransactionType>(
@@ -484,7 +521,9 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
               OutlinedButton.icon(
                 onPressed: _pickStartDate,
                 icon: const Icon(Icons.event_rounded, size: 18),
-                label: Text('Tanggal Mulai: ${Formatters.shortDateId(_startDate)}'),
+                label: Text(
+                  'Tanggal Mulai: ${Formatters.shortDateId(_startDate)}',
+                ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(46),
                   shape: RoundedRectangleBorder(
@@ -519,14 +558,13 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
                 onChanged: (v) => setState(() => _isActive = v),
               ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_rounded),
-                label: Text(_isEditing ? 'Simpan Perubahan' : 'Simpan Jadwal'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              SizedBox(
+                height: 50,
+                child: FilledButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(
+                    _isEditing ? 'Simpan Perubahan' : 'Simpan Jadwal',
                   ),
                 ),
               ),

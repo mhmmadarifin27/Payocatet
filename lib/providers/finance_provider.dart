@@ -53,6 +53,7 @@ class FinanceProvider extends ChangeNotifier {
   DateTime _selectedMonth;
   bool _isLoading = false;
   String? _errorMessage;
+  DateTime? _lastSyncedAt;
 
   List<CategoryModel> _categories = [];
   Map<String, CategoryModel> _categoryMap = const {};
@@ -83,6 +84,7 @@ class FinanceProvider extends ChangeNotifier {
   DateTime get selectedMonth => _selectedMonth;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
   UserProfile get profile => _profile;
   UserSettingsModel get settings => _settings;
   int get monthlyBudget => _settings.monthlyBudget;
@@ -304,6 +306,7 @@ class FinanceProvider extends ChangeNotifier {
     _rebuildMonthCache(results[1] as List<TransactionModel>);
     _recurringTransactions = results[2] as List<RecurringTransaction>;
     _settings = results[3] as UserSettingsModel;
+    _lastSyncedAt = DateTime.now();
     notifyListeners();
   }
 

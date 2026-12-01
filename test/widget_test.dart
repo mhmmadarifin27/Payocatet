@@ -11,7 +11,7 @@ import 'package:flutter_application_1/repositories/local_finance_repository.dart
 import 'package:flutter_application_1/screens/auth_screen.dart';
 
 void main() {
-  testWidgets('Beranda PayoCatet tampil bersih dan mendukung input transaksi cepat', (
+  testWidgets('Beranda Super-App PayoCatet tampil rapi dan input via CATAT berhasil', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -22,14 +22,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PayoCatet'), findsOneWidget);
-    expect(find.text('Arus Kas Bulan Ini'), findsOneWidget);
     expect(find.text('Catat'), findsOneWidget);
+    expect(find.text('Rutin'), findsOneWidget);
+    expect(find.text('Kategori'), findsOneWidget);
+    expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('CATAT'), findsOneWidget);
 
-    await tester.tap(find.text('Catat'));
+    // Ketuk tombol bulat tengah CATAT
+    await tester.tap(find.text('CATAT'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Catat Transaksi'), findsOneWidget);
+    expect(find.text('Catat Pengeluaran'), findsOneWidget);
 
     await tester.tap(find.text('Pemasukan').last);
     await tester.pumpAndSettle();
@@ -57,7 +60,7 @@ void main() {
     expect(newEntry, findsOneWidget);
   });
 
-  testWidgets('Navigasi ke tab Statistik dan Pengaturan berfungsi mulus', (
+  testWidgets('Navigasi 5 slot (Beranda, Aktivitas, Statistik, Saya) berfungsi mulus', (
     WidgetTester tester,
   ) async {
     final repo = LocalFinanceRepository();
@@ -67,7 +70,7 @@ void main() {
         categoryId: DefaultCategories.expFoodId,
         type: TransactionType.expense,
         amount: 25000,
-        note: 'Makan siang',
+        note: 'Pempek & es kacang merah',
         paymentMethod: 'Tunai',
         date: DateTime.now(),
       ),
@@ -81,11 +84,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Pindah ke Aktivitas
+    await tester.tap(find.text('Aktivitas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pempek & es kacang merah'), findsOneWidget);
+
+    // Pindah ke Statistik
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();
-    expect(find.text('Proporsi Pengeluaran'), findsOneWidget);
+    expect(find.text('Total Bulan Ini'), findsOneWidget);
+    expect(find.text('Rata-rata / Hari'), findsOneWidget);
 
-    final breakdownTitle = find.text('Rincian per Kategori');
+    final breakdownTitle = find.text('Rincian Kategori');
     await tester.scrollUntilVisible(
       breakdownTitle,
       200,
@@ -93,7 +103,8 @@ void main() {
     );
     expect(breakdownTitle, findsOneWidget);
 
-    await tester.tap(find.text('Pengaturan'));
+    // Pindah ke Saya (Pengaturan)
+    await tester.tap(find.text('Saya'));
     await tester.pumpAndSettle();
     expect(find.text('Budget Bulanan'), findsOneWidget);
     expect(find.text('Kelola Kategori'), findsOneWidget);
@@ -101,7 +112,7 @@ void main() {
 
     await tester.tap(find.text('Kelola Kategori'));
     await tester.pumpAndSettle();
-    expect(find.text('Kategori Baru'), findsOneWidget);
+    expect(find.textContaining('Kategori Aktif'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -114,7 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Tema terang aktif'), findsOneWidget);
-    await tester.tap(darkModeFinder);
+    await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(find.text('Tema gelap aktif'), findsOneWidget);
   });
@@ -130,7 +141,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Budget Pengeluaran'));
+    // Buka dari aksi cepat Budget di Beranda lalu klik Batal
+    await tester.tap(find.text('Budget'));
     await tester.pumpAndSettle();
     expect(find.text('Atur Budget Bulanan'), findsOneWidget);
 
@@ -138,15 +150,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Atur Budget Bulanan'), findsNothing);
 
-    await tester.tap(find.text('Budget Pengeluaran'));
+    // Buka lagi dan simpan nominal baru
+    await tester.tap(find.text('Budget'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '3000000');
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
-    expect(find.text('Batas Rp 3.000.000'), findsOneWidget);
 
-    await tester.tap(find.text('Pengaturan'));
+    // Buka dari tab Saya lalu klik Batal
+    await tester.tap(find.text('Saya'));
     await tester.pumpAndSettle();
+    expect(find.text('Rp 3.000.000'), findsOneWidget);
+
     await tester.tap(find.text('Budget Bulanan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Batal'));
@@ -154,7 +169,7 @@ void main() {
     expect(find.text('Atur Budget Bulanan'), findsNothing);
   });
 
-  testWidgets('AuthScreen menampilkan tombol Google dan toggle Masuk/Daftar', (
+  testWidgets('AuthScreen bersih tanpa tombol Google dan mendukung toggle Daftar', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -165,13 +180,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PayoCatet'), findsOneWidget);
-    expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
-    expect(find.text('Masuk ke PayoCatet'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.textContaining('Google'), findsNothing);
 
     await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
     expect(find.text('Nama Lengkap'), findsOneWidget);
-    expect(find.text('Daftar & Mulai Mencatat'), findsOneWidget);
   });
 }

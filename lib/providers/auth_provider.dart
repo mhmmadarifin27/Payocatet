@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/config/supabase_config.dart';
-
 class AuthProvider extends ChangeNotifier {
   AuthProvider({
     this.isCloudEnabled = true,
@@ -50,30 +48,6 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> signInWithGoogle() async {
-    if (!isCloudEnabled) return true;
-    _setBusy(true);
-    try {
-      final launched = await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: kIsWeb ? null : SupabaseConfig.oauthRedirectUrl,
-        authScreenLaunchMode: LaunchMode.externalApplication,
-      );
-      if (!launched) {
-        _errorMessage = 'Gagal membuka browser untuk login Google.';
-      }
-      return launched;
-    } on AuthException catch (e) {
-      _errorMessage = _mapAuthError(e.message);
-      return false;
-    } catch (e) {
-      _errorMessage = _mapGenericError(e);
-      return false;
-    } finally {
-      _setBusy(false);
-    }
-  }
-
   Future<bool> signInWithEmail({
     required String email,
     required String password,
@@ -98,8 +72,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Mengembalikan pesan info jika pendaftaran membutuhkan verifikasi email,
-  /// atau `null` jika langsung login / gagal (cek [errorMessage]).
   Future<({bool success, bool needsEmailConfirmation})> signUpWithEmail({
     required String fullName,
     required String email,
@@ -114,11 +86,13 @@ class AuthProvider extends ChangeNotifier {
         email: email.trim(),
         password: password,
         data: {'full_name': fullName.trim()},
-        emailRedirectTo: kIsWeb ? null : SupabaseConfig.oauthRedirectUrl,
       );
       _session = response.session;
       final needsConfirm = response.user != null && response.session == null;
-      return (success: response.user != null, needsEmailConfirmation: needsConfirm);
+      return (
+        success: response.user != null,
+        needsEmailConfirmation: needsConfirm,
+      );
     } on AuthException catch (e) {
       _errorMessage = _mapAuthError(e.message);
       return (success: false, needsEmailConfirmation: false);
@@ -156,13 +130,10 @@ class AuthProvider extends ChangeNotifier {
       return 'Email belum dikonfirmasi. Cek kotak masuk email kamu (atau matikan Confirm Email di Supabase Dashboard).';
     }
     if (lower.contains('user already registered')) {
-      return 'Email ini sudah terdaftar. Silakan pindah ke tab Masuk.';
-    }
-    if (lower.contains('provider is not enabled')) {
-      return 'Login Google belum diaktifkan di Supabase Dashboard (Authentication → Providers → Google).';
+      return 'Email ini sudah terdaftar. Silakan masuk dengan akun tersebut.';
     }
     if (lower.contains('rate limit')) {
-      return 'Terlalu banyak percobaan pengiriman email. Coba lagi nanti atau gunakan Login Google.';
+      return 'Terlalu banyak percobaan pengiriman email. Matikan "Confirm email" di Supabase Dashboard atau coba lagi nanti.';
     }
     return raw;
   }
