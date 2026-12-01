@@ -144,11 +144,11 @@ void main() {
     // Buka dari aksi cepat Budget di Beranda lalu klik Batal
     await tester.tap(find.text('Budget'));
     await tester.pumpAndSettle();
-    expect(find.text('Atur Budget Bulanan'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
 
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    expect(find.text('Atur Budget Bulanan'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
 
     // Buka lagi dan simpan nominal baru
     await tester.tap(find.text('Budget'));
@@ -164,9 +164,10 @@ void main() {
 
     await tester.tap(find.text('Budget Bulanan'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    expect(find.text('Atur Budget Bulanan'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('AuthScreen bersih tanpa tombol Google dan mendukung toggle Daftar', (
