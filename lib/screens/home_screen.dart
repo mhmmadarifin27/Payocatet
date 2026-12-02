@@ -127,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 children: [
                   Container(
-                    height: 238,
+                    height: 248,
                     decoration: const BoxDecoration(
                       color: AppColors.goldenYellow,
                       borderRadius: BorderRadius.vertical(
@@ -142,11 +142,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Baris atas: Logo + Total Pengeluaran + Eye + Pil Bulan Gelap
+                          // Baris atas: Logo + Saldo (Pemasukan - Pengeluaran) + Eye + Pil Bulan Gelap
                           Row(
                             children: [
                               const PayoCatetLogo(
-                                size: 34,
+                                size: 36,
                                 borderRadius: 10,
                                 showShadow: false,
                               ),
@@ -156,33 +156,52 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onTap: () => setState(
                                     () => _hideAmounts = !_hideAmounts,
                                   ),
-                                  child: Row(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Flexible(
-                                        child: Text(
-                                          _hideAmounts
-                                              ? 'Rp •••••••'
-                                              : Formatters.rupiah(
-                                                  provider.totalExpenseMonth,
-                                                ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 21,
-                                            fontWeight: FontWeight.w900,
-                                            color: AppColors.charcoalDark,
-                                            letterSpacing: -0.4,
-                                          ),
+                                      Text(
+                                        'Saldo',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.0,
+                                          color: AppColors.charcoalDark
+                                              .withValues(alpha: 0.72),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Icon(
-                                        _hideAmounts
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                        size: 18,
-                                        color: AppColors.charcoalDark
-                                            .withValues(alpha: 0.72),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              _hideAmounts
+                                                  ? 'Rp •••••••'
+                                                  : Formatters.rupiah(
+                                                      provider.netBalanceMonth,
+                                                    ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w900,
+                                                height: 1.15,
+                                                color: AppColors.charcoalDark,
+                                                letterSpacing: -0.4,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            _hideAmounts
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                            size: 18,
+                                            color: AppColors.charcoalDark
+                                                .withValues(alpha: 0.72),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
@@ -197,8 +216,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          // Strip ringkas Pemasukan & Sisa Saldo
-                          Row(
+                          // Strip ringkas Pemasukan & Pengeluaran
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
                             children: [
                               _HeaderMiniTag(
                                 icon: Icons.arrow_downward_rounded,
@@ -206,12 +227,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ? 'Masuk •••'
                                     : 'Masuk ${Formatters.compactRupiah(provider.totalIncomeMonth)}',
                               ),
-                              const SizedBox(width: 8),
                               _HeaderMiniTag(
-                                icon: Icons.account_balance_wallet_outlined,
+                                icon: Icons.arrow_upward_rounded,
                                 label: _hideAmounts
-                                    ? 'Saldo •••'
-                                    : 'Saldo ${Formatters.compactRupiah(provider.netBalanceMonth)}',
+                                    ? 'Keluar •••'
+                                    : 'Keluar ${Formatters.compactRupiah(provider.totalExpenseMonth)}',
                               ),
                             ],
                           ),

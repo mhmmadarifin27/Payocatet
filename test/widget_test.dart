@@ -23,6 +23,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Saldo'), findsOneWidget);
     expect(find.text('Catat'), findsOneWidget);
     expect(find.text('Rutin'), findsOneWidget);
     expect(find.text('Kategori'), findsOneWidget);
@@ -51,6 +52,11 @@ void main() {
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
+
+    // Header menampilkan Saldo = Pemasukan - Pengeluaran serta ringkasan Masuk & Keluar
+    expect(find.text('Rp 500.000'), findsOneWidget);
+    expect(find.text('Masuk Rp 500 Rb'), findsOneWidget);
+    expect(find.text('Keluar Rp 0'), findsOneWidget);
 
     final newEntry = find.text('Bonus proyek desain');
     await tester.scrollUntilVisible(
