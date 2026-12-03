@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/utils/formatters.dart';
 import '../core/utils/recurring_date_helper.dart';
@@ -1108,9 +1111,42 @@ class FinanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  String _profileStorageKey(String email) {
+    final normalized = email.trim().toLowerCase();
+    return 'payocatet_profile_${normalized.isEmpty ? 'local' : normalized}';
+  }
+
+  Future<void> _persistProfileLocal(UserProfile profile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _profileStorageKey(profile.email),
+        jsonEncode(profile.toStorageJson()),
+      );
+    } catch (_) {
+      // Abaikan jika plugin SharedPreferences tidak aktif (mis. lingkungan test)
+    }
+  }
+
+  Future<void> _restoreProfileLocal(String email) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_profileStorageKey(email));
+      if (raw == null || raw.isEmpty) return;
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) {
+        _profile = _profile.mergeFromStorageJson(map);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Abaikan bila data lokal rusak atau tidak tersedia
+    }
+  }
+
   void updateProfile(UserProfile updated) {
     _profile = updated;
     notifyListeners();
+    _persistProfileLocal(updated);
   }
 
   void syncProfileFromAuth({
@@ -1125,6 +1161,7 @@ class FinanceProvider extends ChangeNotifier {
       username: username,
     );
     notifyListeners();
+    _restoreProfileLocal(email);
   }
 
   void resetSessionData() {
@@ -1137,6 +1174,15 @@ class FinanceProvider extends ChangeNotifier {
     _recurringTransactions = const [];
     _savingsGoals = const [];
     _settings = const UserSettingsModel(monthlyBudget: 0);
+    _profile = const UserProfile(
+      name: 'Pengguna PayoCatet',
+      username: '',
+      email: '',
+      phone: '',
+      bio: '',
+      location: '',
+      avatarColor: Color(0xFF0F766E),
+    );
     _searchQuery = '';
     _selectedCategoryIds = {};
     _selectedPaymentMethods = {};

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 class UserProfile {
@@ -9,6 +12,7 @@ class UserProfile {
     required this.bio,
     required this.location,
     required this.avatarColor,
+    this.photoBase64,
     this.isVerified = true,
     this.membershipTier = 'Member Plus',
     this.points = 1250,
@@ -24,12 +28,25 @@ class UserProfile {
   final String bio;
   final String location;
   final Color avatarColor;
+  final String? photoBase64;
   final bool isVerified;
   final String membershipTier;
   final int points;
   final int ordersCount;
   final int savedCount;
   final double rating;
+
+  Uint8List? get photoBytes {
+    final raw = photoBase64;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get hasPhoto => photoBytes != null && photoBytes!.isNotEmpty;
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -50,6 +67,8 @@ class UserProfile {
     String? bio,
     String? location,
     Color? avatarColor,
+    String? photoBase64,
+    bool clearPhoto = false,
     bool? isVerified,
     String? membershipTier,
     int? points,
@@ -65,12 +84,45 @@ class UserProfile {
       bio: bio ?? this.bio,
       location: location ?? this.location,
       avatarColor: avatarColor ?? this.avatarColor,
+      photoBase64: clearPhoto ? null : (photoBase64 ?? this.photoBase64),
       isVerified: isVerified ?? this.isVerified,
       membershipTier: membershipTier ?? this.membershipTier,
       points: points ?? this.points,
       ordersCount: ordersCount ?? this.ordersCount,
       savedCount: savedCount ?? this.savedCount,
       rating: rating ?? this.rating,
+    );
+  }
+
+  Map<String, dynamic> toStorageJson() => {
+        'name': name,
+        'username': username,
+        'phone': phone,
+        'bio': bio,
+        'location': location,
+        'avatar_color': avatarColor.toARGB32(),
+        'photo_base64': photoBase64,
+      };
+
+  UserProfile mergeFromStorageJson(Map<String, dynamic> json) {
+    final savedName = (json['name'] ?? '').toString().trim();
+    final savedUsername = (json['username'] ?? '').toString().trim();
+    final savedPhone = (json['phone'] ?? '').toString();
+    final savedBio = (json['bio'] ?? '').toString();
+    final savedLocation = (json['location'] ?? '').toString();
+    final savedColorInt = (json['avatar_color'] as num?)?.toInt();
+    final savedPhoto = json['photo_base64']?.toString();
+
+    return copyWith(
+      name: savedName.isNotEmpty ? savedName : name,
+      username: savedUsername.isNotEmpty ? savedUsername : username,
+      phone: savedPhone,
+      bio: savedBio,
+      location: savedLocation,
+      avatarColor: savedColorInt != null ? Color(savedColorInt) : avatarColor,
+      photoBase64:
+          savedPhoto != null && savedPhoto.isNotEmpty ? savedPhoto : null,
+      clearPhoto: savedPhoto == null || savedPhoto.isEmpty,
     );
   }
 }

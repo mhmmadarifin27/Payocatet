@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/constants/app_colors.dart';
 import '../models/user_profile.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -16,6 +21,7 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
 
   late final TextEditingController _nameController;
   late final TextEditingController _usernameController;
@@ -24,6 +30,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _locationController;
   late final TextEditingController _bioController;
   late Color _selectedAvatarColor;
+  String? _photoBase64;
+  Uint8List? _photoBytes;
+  bool _isPickingPhoto = false;
 
   static const _avatarColors = <Color>[
     Color(0xFF4F46E5), // Indigo
@@ -44,6 +53,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _locationController = TextEditingController(text: widget.profile.location);
     _bioController = TextEditingController(text: widget.profile.bio);
     _selectedAvatarColor = widget.profile.avatarColor;
+    _photoBase64 = widget.profile.photoBase64;
+    _photoBytes = widget.profile.photoBytes;
   }
 
   @override
@@ -67,6 +78,144 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_isPickingPhoto) return;
+    setState(() => _isPickingPhoto = true);
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 360,
+        maxHeight: 360,
+        imageQuality: 78,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _photoBytes = bytes;
+        _photoBase64 = base64Encode(bytes);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Gagal mengambil foto. Periksa izin galeri/kamera.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _isPickingPhoto = false);
+    }
+  }
+
+  Future<void> _showPhotoSourceSheet() async {
+    final colorScheme = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Ubah Foto Profil',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.softCream,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.photo_library_outlined,
+                      color: AppColors.charcoalDark,
+                    ),
+                  ),
+                  title: const Text(
+                    'Pilih dari Galeri',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _pickPhoto(ImageSource.gallery);
+                  },
+                ),
+                ListTile(
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.softCream,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_outlined,
+                      color: AppColors.charcoalDark,
+                    ),
+                  ),
+                  title: const Text(
+                    'Ambil dari Kamera',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _pickPhoto(ImageSource.camera);
+                  },
+                ),
+                if (_photoBytes != null)
+                  ListTile(
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colorScheme.onErrorContainer,
+                      ),
+                    ),
+                    title: Text(
+                      'Hapus Foto Profil',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.error,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      setState(() {
+                        _photoBytes = null;
+                        _photoBase64 = null;
+                      });
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _saveProfile() {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -80,6 +229,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       location: _locationController.text.trim(),
       bio: _bioController.text.trim(),
       avatarColor: _selectedAvatarColor,
+      photoBase64: _photoBase64,
+      clearPhoto: _photoBase64 == null,
     );
 
     Navigator.of(context).pop(updated);
@@ -89,6 +240,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final hasPhoto = _photoBytes != null && _photoBytes!.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -98,7 +250,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           TextButton(
             onPressed: _saveProfile,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF18181B),
+              foregroundColor: AppColors.charcoalDark,
             ),
             child: const Text(
               'Simpan',
@@ -117,39 +269,103 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          _selectedAvatarColor,
-                          _selectedAvatarColor.withValues(alpha: 0.72),
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _selectedAvatarColor.withValues(alpha: 0.3),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
+                  child: GestureDetector(
+                    onTap: _showPhotoSourceSheet,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          width: 102,
+                          height: 102,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: hasPhoto
+                                ? null
+                                : LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      _selectedAvatarColor,
+                                      _selectedAvatarColor
+                                          .withValues(alpha: 0.72),
+                                    ],
+                                  ),
+                            image: hasPhoto
+                                ? DecorationImage(
+                                    image: MemoryImage(_photoBytes!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
+                            border: Border.all(
+                              color: AppColors.goldenYellow,
+                              width: 2.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _selectedAvatarColor
+                                    .withValues(alpha: 0.28),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: hasPhoto
+                              ? null
+                              : Text(
+                                  _previewInitials(),
+                                  style:
+                                      theme.textTheme.headlineMedium?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: AppColors.goldenYellow,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colorScheme.surface,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: _isPickingPhoto
+                                ? const Padding(
+                                    padding: EdgeInsets.all(7),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.charcoalDark,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 17,
+                                    color: AppColors.charcoalDark,
+                                  ),
+                          ),
                         ),
                       ],
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _previewInitials(),
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _showPhotoSourceSheet,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 17),
+                    label: Text(
+                      hasPhoto ? 'Ganti Foto Profil' : 'Ubah Foto Profil',
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Text(
                   'Warna Avatar',
                   textAlign: TextAlign.center,
@@ -162,7 +378,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   alignment: WrapAlignment.center,
                   spacing: 12,
                   children: _avatarColors.map((color) {
-                    final isSelected = color.toARGB32() == _selectedAvatarColor.toARGB32();
+                    final isSelected =
+                        color.toARGB32() == _selectedAvatarColor.toARGB32();
                     return GestureDetector(
                       onTap: () => setState(() => _selectedAvatarColor = color),
                       child: AnimatedContainer(
@@ -190,7 +407,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,

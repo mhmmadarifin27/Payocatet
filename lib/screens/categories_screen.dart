@@ -24,8 +24,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   TransactionType _selectedType = TransactionType.expense;
   bool _showEditorCard = false;
   CategoryModel? _editingCategory;
-  String _iconKey = 'local_cafe';
+  String _iconKey = 'emoji:🍔';
   String _colorHex = '#F5B800';
+  int _selectedIconGroupIndex = 0;
 
   @override
   void dispose() {
@@ -44,14 +45,25 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
+  int _groupIndexForKey(String key) {
+    for (var i = 0; i < AppIcons.pickerGroups.length; i++) {
+      if (AppIcons.pickerGroups[i].keys.contains(key)) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
   void _startNewCategory() {
+    final defaultKey = _selectedType == TransactionType.expense
+        ? 'emoji:🍔'
+        : 'emoji:💰';
     setState(() {
       _showEditorCard = true;
       _editingCategory = null;
       _nameController.clear();
-      _iconKey = _selectedType == TransactionType.expense
-          ? 'shopping_bag'
-          : 'payments';
+      _iconKey = defaultKey;
+      _selectedIconGroupIndex = _groupIndexForKey(defaultKey);
       _colorHex = AppColors.categoryPaletteHex[2]; // Golden Yellow
     });
     _scrollToTop();
@@ -64,6 +76,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _selectedType = cat.type;
       _nameController.text = cat.name;
       _iconKey = cat.iconKey;
+      _selectedIconGroupIndex = _groupIndexForKey(cat.iconKey);
       _colorHex = cat.colorHex;
     });
     _scrollToTop();
@@ -156,7 +169,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final active = provider.activeCategories(type: _selectedType);
     final archived = provider.archivedCategories(type: _selectedType);
     final previewColor = AppColors.fromHex(_colorHex);
-    final iconKeys = AppIcons.keys;
+    final iconGroups = AppIcons.pickerGroups;
+    final activeGroup = iconGroups[
+        _selectedIconGroupIndex.clamp(0, iconGroups.length - 1)];
 
     return Scaffold(
       appBar: AppBar(
@@ -270,45 +285,107 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Pilih Ikon',
+                      'Pilih Emoji & Ikon',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
+                    // Tab kelompok emoji (Makanan, Transport, Belanja, Tagihan, Hiburan, Kesehatan, Keuangan, Ilustrasi)
                     SizedBox(
-                      height: 52,
+                      height: 34,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        itemCount: iconKeys.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemCount: iconGroups.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 6),
                         itemBuilder: (context, index) {
-                          final key = iconKeys[index];
+                          final group = iconGroups[index];
+                          final selected = index == _selectedIconGroupIndex;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () =>
+                                setState(() => _selectedIconGroupIndex = index),
+                            child: Container(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.charcoalDark
+                                    : colorScheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: selected
+                                      ? AppColors.charcoalDark
+                                      : colorScheme.outlineVariant,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                group.shortLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected
+                                      ? AppColors.goldenYellow
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // Grid 4 kolom emoji & ikon (gaya referensi Gambar 2)
+                    Container(
+                      height: 224,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant
+                              .withValues(alpha: 0.65),
+                        ),
+                      ),
+                      child: GridView.builder(
+                        itemCount: activeGroup.keys.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1,
+                        ),
+                        itemBuilder: (context, index) {
+                          final key = activeGroup.keys[index];
                           final selected = key == _iconKey;
                           return InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () => setState(() => _iconKey = key),
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
-                              padding: const EdgeInsets.all(2.5),
+                              duration: const Duration(milliseconds: 140),
+                              padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.softCream
+                                    : colorScheme.surfaceContainerLowest,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
                                       ? AppColors.goldenYellow
-                                      : Colors.transparent,
-                                  width: 2.2,
+                                      : colorScheme.outlineVariant
+                                          .withValues(alpha: 0.45),
+                                  width: selected ? 2.2 : 1,
                                 ),
                               ),
+                              alignment: Alignment.center,
                               child: CategoryIconBadge(
                                 iconKey: key,
-                                color: selected
-                                    ? previewColor
-                                    : colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.72),
-                                size: 42,
-                                muted: !selected,
-                                showShadow: selected,
+                                color: previewColor,
+                                size: 46,
+                                isCircular: false,
+                                showShadow: false,
                               ),
                             ),
                           );

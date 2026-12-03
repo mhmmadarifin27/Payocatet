@@ -1,7 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
+class CategoryIconGroup {
+  const CategoryIconGroup({
+    required this.title,
+    required this.shortLabel,
+    required this.keys,
+  });
+
+  final String title;
+  final String shortLabel;
+  final List<String> keys;
+}
+
 class AppIcons {
   AppIcons._();
+
+  static const String emojiPrefix = 'emoji:';
+
+  static String emojiKey(String emoji) => '$emojiPrefix$emoji';
+
+  static bool isEmojiKey(String key) =>
+      key.startsWith(emojiPrefix) && key.length > emojiPrefix.length;
+
+  static String? extractEmoji(String key) =>
+      isEmojiKey(key) ? key.substring(emojiPrefix.length) : null;
 
   static const Map<String, IconData> registry = {
     'restaurant': Icons.restaurant_rounded,
@@ -40,6 +62,171 @@ class AppIcons {
     'sell': Icons.sell_rounded,
     'more_horiz': Icons.more_horiz_rounded,
   };
+
+  /// Kumpulan 90+ emoji & ikon ilustrasi PayoCatet dikelompokkan per tema
+  /// agar mudah dipilih saat membuat atau mengedit kategori.
+  static const List<CategoryIconGroup> pickerGroups = [
+    CategoryIconGroup(
+      title: 'Makanan & Minuman',
+      shortLabel: 'Makanan',
+      keys: [
+        'emoji:🍔',
+        'emoji:🍜',
+        'emoji:🍚',
+        'emoji:🍗',
+        'emoji:🍣',
+        'emoji:🍕',
+        'emoji:🍟',
+        'emoji:🌮',
+        'emoji:🥐',
+        'emoji:🍩',
+        'emoji:🍰',
+        'emoji:🍦',
+        'emoji:🍫',
+        'emoji:🍎',
+        'emoji:🥗',
+        'emoji:🍱',
+        'emoji:🧋',
+        'emoji:☕',
+        'emoji:🥤',
+        'emoji:🧃',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Transportasi',
+      shortLabel: 'Transport',
+      keys: [
+        'emoji:🚗',
+        'emoji:🛵',
+        'emoji:⛽',
+        'emoji:🚌',
+        'emoji:🚆',
+        'emoji:✈️',
+        'emoji:🚕',
+        'emoji:🚲',
+        'emoji:🅿️',
+        'emoji:🛣️',
+        'emoji:🚢',
+        'emoji:🚀',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Belanja & Gaya Hidup',
+      shortLabel: 'Belanja',
+      keys: [
+        'emoji:🛍️',
+        'emoji:👕',
+        'emoji:👗',
+        'emoji:👟',
+        'emoji:💄',
+        'emoji:🧴',
+        'emoji:👜',
+        'emoji:🎒',
+        'emoji:⌚',
+        'emoji:👓',
+        'emoji:💍',
+        'emoji:📱',
+        'emoji:💻',
+        'emoji:🎧',
+        'emoji:🧢',
+        'emoji:🕶️',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Rumah & Tagihan',
+      shortLabel: 'Tagihan',
+      keys: [
+        'emoji:🏠',
+        'emoji:⚡',
+        'emoji:💧',
+        'emoji:📶',
+        'emoji:📺',
+        'emoji:🧹',
+        'emoji:🛋️',
+        'emoji:🛏️',
+        'emoji:🔧',
+        'emoji:🔑',
+        'emoji:📦',
+        'emoji:🧾',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Hiburan & Hobi',
+      shortLabel: 'Hiburan',
+      keys: [
+        'emoji:🎬',
+        'emoji:🎮',
+        'emoji:🎵',
+        'emoji:🎤',
+        'emoji:⚽',
+        'emoji:🏸',
+        'emoji:🏋️',
+        'emoji:🏖️',
+        'emoji:🏕️',
+        'emoji:📷',
+        'emoji:🎨',
+        'emoji:📖',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Kesehatan & Edukasi',
+      shortLabel: 'Kesehatan',
+      keys: [
+        'emoji:💊',
+        'emoji:🏥',
+        'emoji:🩺',
+        'emoji:🦷',
+        'emoji:🩹',
+        'emoji:📚',
+        'emoji:🎓',
+        'emoji:✏️',
+        'emoji:🐶',
+        'emoji:🐱',
+        'emoji:🍼',
+        'emoji:🧸',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Keuangan & Hadiah',
+      shortLabel: 'Keuangan',
+      keys: [
+        'emoji:💰',
+        'emoji:💵',
+        'emoji:💳',
+        'emoji:🏦',
+        'emoji:🪙',
+        'emoji:📈',
+        'emoji:💼',
+        'emoji:🏆',
+        'emoji:🎁',
+        'emoji:💐',
+        'emoji:🕌',
+        'emoji:🤝',
+        'emoji:🎯',
+        'emoji:⭐',
+        'emoji:🔥',
+        'emoji:✨',
+      ],
+    ),
+    CategoryIconGroup(
+      title: 'Ilustrasi PayoCatet',
+      shortLabel: 'Ilustrasi',
+      keys: [
+        'restaurant',
+        'local_cafe',
+        'directions_car',
+        'shopping_bag',
+        'receipt_long',
+        'movie',
+        'medical_services',
+        'payments',
+        'work',
+        'card_giftcard',
+        'savings',
+        'more_horiz',
+      ],
+    ),
+  ];
 
   static List<String> get keys => registry.keys.toList(growable: false);
 

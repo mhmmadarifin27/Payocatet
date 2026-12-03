@@ -30,7 +30,9 @@ class CategoryIconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasIllustration = _IllustratedCategoryPainter.supports(iconKey);
+    final emoji = AppIcons.extractEmoji(iconKey);
+    final hasIllustration =
+        emoji == null && _IllustratedCategoryPainter.supports(iconKey);
 
     // Latar pastel lembut agar garis tepi gelap (#18181B) selalu tajam di mode terang maupun gelap.
     final Color backdropColor;
@@ -76,22 +78,31 @@ class CategoryIconBadge extends StatelessWidget {
               : null,
         ),
         alignment: Alignment.center,
-        child: hasIllustration
-            ? SizedBox(
-                width: size * 0.84,
-                height: size * 0.84,
-                child: CustomPaint(
-                  painter: _IllustratedCategoryPainter(
-                    iconKey: iconKey,
-                    accentColor: color,
-                  ),
+        child: emoji != null
+            ? Text(
+                emoji,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: size * 0.54,
+                  height: 1.05,
                 ),
               )
-            : _FallbackOutlinedIcon(
-                iconKey: iconKey,
-                color: color,
-                size: size * 0.52,
-              ),
+            : hasIllustration
+                ? SizedBox(
+                    width: size * 0.84,
+                    height: size * 0.84,
+                    child: CustomPaint(
+                      painter: _IllustratedCategoryPainter(
+                        iconKey: iconKey,
+                        accentColor: color,
+                      ),
+                    ),
+                  )
+                : _FallbackOutlinedIcon(
+                    iconKey: iconKey,
+                    color: color,
+                    size: size * 0.52,
+                  ),
       ),
     );
   }

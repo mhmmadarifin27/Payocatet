@@ -73,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari Akun?'),
         content: const Text(
-          'Data keuangan kamu tetap tersimpan aman di cloud Supabase. Kamu bisa masuk kembali kapan saja.',
+          'Data keuangan kamu tetap tersimpan aman di cloud. Kamu bisa masuk kembali kapan saja.',
         ),
         actions: [
           TextButton(
@@ -176,21 +176,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.charcoalDark,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    profile.initials,
-                                    style: const TextStyle(
-                                      color: AppColors.goldenYellow,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                    ),
+                                GestureDetector(
+                                  onTap: () =>
+                                      _openEditProfile(context, finance),
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Container(
+                                        width: 58,
+                                        height: 58,
+                                        decoration: BoxDecoration(
+                                          color: profile.hasPhoto
+                                              ? null
+                                              : AppColors.charcoalDark,
+                                          shape: BoxShape.circle,
+                                          image: profile.hasPhoto
+                                              ? DecorationImage(
+                                                  image: MemoryImage(
+                                                    profile.photoBytes!,
+                                                  ),
+                                                  fit: BoxFit.cover,
+                                                )
+                                              : null,
+                                          border: Border.all(
+                                            color: AppColors.goldenYellow,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: profile.hasPhoto
+                                            ? null
+                                            : Text(
+                                                profile.initials,
+                                                style: const TextStyle(
+                                                  color: AppColors.goldenYellow,
+                                                  fontSize: 22,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                      ),
+                                      Positioned(
+                                        right: -2,
+                                        bottom: -2,
+                                        child: Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.goldenYellow,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: colorScheme
+                                                  .surfaceContainerLowest,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.camera_alt_rounded,
+                                            size: 11,
+                                            color: AppColors.charcoalDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -233,43 +280,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.goldenYellow
-                                        .withValues(alpha: 0.14)
-                                    : AppColors.softCream,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.cloud_done_rounded,
-                                    size: 16,
-                                    color: AppColors.income,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isCloud
-                                        ? 'Tersinkron ke Supabase'
-                                        : 'Mode Pengujian Lokal',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? Colors.white
-                                          : AppColors.charcoalDark,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ],
                         ),
@@ -481,7 +491,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'PayoCatet v1.2.0 • Flutter + Supabase',
+                  'PayoCatet v1.2.0',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),

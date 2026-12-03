@@ -434,4 +434,68 @@ void main() {
       expect(find.text('Jajan ke-1'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Keypad kalkulator menghitung ekspresi, emoji kategori baru tampil, dan teks Supabase dihapus',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Uji keypad kalkulator di form CATAT: 15.000 + 10.000 = 25.000
+      await tester.tap(find.text('CATAT'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('1'));
+      await tester.tap(find.text('5'));
+      await tester.tap(find.text('000'));
+      await tester.tap(find.text('+'));
+      await tester.tap(find.text('1'));
+      await tester.tap(find.text('0').last);
+      await tester.tap(find.text('000'));
+      await tester.pump();
+
+      expect(find.text('15.000 + 10.000'), findsOneWidget);
+      expect(find.text('='), findsOneWidget);
+
+      // Ketuk = untuk menghitung hasil -> 25.000
+      await tester.tap(find.byKey(const ValueKey('calc_confirm_key')));
+      await tester.pump();
+      expect(find.text('25.000'), findsOneWidget);
+
+      // Ketuk ✓ untuk menyimpan transaksi
+      await tester.tap(find.byKey(const ValueKey('calc_confirm_key')));
+      await tester.pumpAndSettle();
+      expect(find.text('Keluar Rp 25.000'), findsOneWidget);
+
+      // 2. Uji pemilih emoji kategori di Kelola Kategori
+      await tester.tap(find.text('Kategori'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Emoji & Ikon'), findsOneWidget);
+      expect(find.text('🍔'), findsWidgets);
+
+      await tester.tap(find.text('Transport'));
+      await tester.pumpAndSettle();
+      expect(find.text('🛵'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // 3. Uji tab Saya bebas teks Supabase & Edit Profil punya Ubah Foto Profil
+      await tester.tap(find.text('Saya'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Supabase'), findsNothing);
+
+      await tester.tap(find.byTooltip('Edit Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah Foto Profil'), findsOneWidget);
+    },
+  );
 }
