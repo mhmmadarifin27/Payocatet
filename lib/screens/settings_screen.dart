@@ -11,6 +11,7 @@ import '../widgets/budget_dialog.dart';
 import 'categories_screen.dart';
 import 'edit_profile_screen.dart';
 import 'recurring_screen.dart';
+import 'savings_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -334,6 +335,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
+                      _SettingsRow(
+                        title: 'Target Tabungan',
+                        subtitle: finance.savingsGoals.isEmpty
+                            ? 'Belum ada target'
+                            : '${finance.savingsGoals.length} target tabungan',
+                        trailingValue: finance.totalSavingsAmount > 0
+                            ? Formatters.rupiah(finance.totalSavingsAmount)
+                            : null,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SavingsScreen(),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colorScheme),
                       _SettingsRow(
                         title: 'Budget Bulanan',
                         trailingValue: finance.monthlyBudget > 0

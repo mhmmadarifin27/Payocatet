@@ -4,6 +4,8 @@ import '../core/utils/formatters.dart';
 import '../core/utils/recurring_date_helper.dart';
 import '../models/category_model.dart';
 import '../models/recurring_model.dart';
+import '../models/savings_entry_model.dart';
+import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../models/user_profile.dart';
@@ -59,12 +61,18 @@ class FinanceProvider extends ChangeNotifier {
   Map<String, CategoryModel> _categoryMap = const {};
   List<TransactionModel> _monthTransactions = [];
   List<RecurringTransaction> _recurringTransactions = [];
+  List<SavingsGoalModel> _savingsGoals = [];
   UserSettingsModel _settings = const UserSettingsModel(monthlyBudget: 0);
 
   int _cachedExpenseMonth = 0;
   int _cachedIncomeMonth = 0;
   int _cachedTodayExpense = 0;
   List<DailyTransactionGroup>? _cachedGroups;
+  final Map<String, List<TransactionModel>> _monthCache = {};
+  bool _hasInitialized = false;
+  Future<int>? _ongoingInit;
+  Future<int>? _ongoingRefresh;
+  int _monthRequestSeq = 0;
 
   String _searchQuery = '';
   String? _selectedCategoryId;
@@ -97,6 +105,15 @@ class FinanceProvider extends ChangeNotifier {
       List.unmodifiable(_monthTransactions);
   List<RecurringTransaction> get recurringTransactions =>
       List.unmodifiable(_recurringTransactions);
+  List<SavingsGoalModel> get savingsGoals => List.unmodifiable(_savingsGoals);
+  List<SavingsGoalModel> get activeSavingsGoals =>
+      _savingsGoals.where((g) => !g.isCompleted).toList(growable: false);
+  List<SavingsGoalModel> get completedSavingsGoals =>
+      _savingsGoals.where((g) => g.isCompleted).toList(growable: false);
+  int get totalSavingsAmount =>
+      _savingsGoals.fold<int>(0, (sum, g) => sum + g.currentAmount);
+  int get totalSavingsTarget =>
+      _savingsGoals.fold<int>(0, (sum, g) => sum + g.targetAmount);
 
   List<CategoryModel> activeCategories({TransactionType? type}) {
     return _categories
@@ -126,13 +143,50 @@ class FinanceProvider extends ChangeNotifier {
     _cachedGroups = null;
   }
 
-  void _rebuildMonthCache(List<TransactionModel> transactions) {
-    _monthTransactions = transactions;
+  String _monthKey(int year, int month) =>
+      '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+
+  List<TransactionModel> _sortTransactions(Iterable<TransactionModel> items) {
+    final sorted = List<TransactionModel>.from(items)
+      ..sort((a, b) {
+        final dateCmp = b.date.compareTo(a.date);
+        if (dateCmp != 0) return dateCmp;
+        final aCreated = a.createdAt ?? a.date;
+        final bCreated = b.createdAt ?? b.date;
+        return bCreated.compareTo(aCreated);
+      });
+    return sorted;
+  }
+
+  List<SavingsGoalModel> _sortSavingsGoals(Iterable<SavingsGoalModel> items) {
+    final sorted = List<SavingsGoalModel>.from(items)
+      ..sort((a, b) {
+        if (a.isCompleted != b.isCompleted) {
+          return a.isCompleted ? 1 : -1;
+        }
+        final aCreated = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bCreated = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bCreated.compareTo(aCreated);
+      });
+    return sorted;
+  }
+
+  void _rebuildMonthCache(
+    List<TransactionModel> transactions, {
+    int? year,
+    int? month,
+  }) {
+    final sorted = _sortTransactions(transactions);
+    _monthTransactions = sorted;
+    _monthCache[_monthKey(
+      year ?? _selectedMonth.year,
+      month ?? _selectedMonth.month,
+    )] = sorted;
     final todayKey = Formatters.dateOnly(DateTime.now());
     var expense = 0;
     var income = 0;
     var today = 0;
-    for (final tx in transactions) {
+    for (final tx in sorted) {
       if (tx.isExpense) {
         expense += tx.amount;
         if (Formatters.dateOnly(tx.date) == todayKey) {
@@ -146,6 +200,44 @@ class FinanceProvider extends ChangeNotifier {
     _cachedIncomeMonth = income;
     _cachedTodayExpense = today;
     _cachedGroups = null;
+  }
+
+  void _upsertTransactionInLocalCache(TransactionModel tx) {
+    final key = _monthKey(tx.date.year, tx.date.month);
+    final isSelectedMonth =
+        tx.date.year == _selectedMonth.year &&
+        tx.date.month == _selectedMonth.month;
+
+    if (isSelectedMonth) {
+      final list = List<TransactionModel>.from(_monthTransactions);
+      final idx = list.indexWhere((t) => t.id == tx.id);
+      if (idx >= 0) {
+        list[idx] = tx;
+      } else {
+        list.add(tx);
+      }
+      _rebuildMonthCache(list);
+      return;
+    }
+
+    // Hapus versi lama jika tanggal transaksi pindah dari bulan yang sedang dibuka
+    if (_monthTransactions.any((t) => t.id == tx.id)) {
+      _rebuildMonthCache(
+        _monthTransactions.where((t) => t.id != tx.id).toList(),
+      );
+    }
+
+    final cachedTarget = _monthCache[key];
+    if (cachedTarget != null) {
+      final list = List<TransactionModel>.from(cachedTarget);
+      final idx = list.indexWhere((t) => t.id == tx.id);
+      if (idx >= 0) {
+        list[idx] = tx;
+      } else {
+        list.add(tx);
+      }
+      _monthCache[key] = _sortTransactions(list);
+    }
   }
 
   double get budgetUsageRatio {
@@ -256,17 +348,51 @@ class FinanceProvider extends ChangeNotifier {
     return entries;
   }
 
+  bool _hasDueRecurring(DateTime today) {
+    final normalizedToday = Formatters.stripTime(today);
+    return _recurringTransactions.any(
+      (r) => r.isActive && !r.nextRunDate.isAfter(normalizedToday),
+    );
+  }
+
+  /// Memastikan inisialisasi hanya berjalan sekali meski dipicu preload saat splash
+  /// lalu dilanjutkan oleh [MainNavigation].
+  Future<int> ensureInitialized({DateTime? today}) {
+    if (_hasInitialized) return Future<int>.value(0);
+    final ongoing = _ongoingInit;
+    if (ongoing != null) return ongoing;
+    final future = initialize(today: today);
+    _ongoingInit = future;
+    future.whenComplete(() {
+      if (identical(_ongoingInit, future)) {
+        _ongoingInit = null;
+      }
+    });
+    return future;
+  }
+
   // Initialization & Reload
   Future<int> initialize({DateTime? today}) async {
-    _isLoading = true;
+    _isLoading = !_hasInitialized;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final generatedCount =
-          await _repository.processRecurringTransactions(today ?? DateTime.now());
+      final now = today ?? DateTime.now();
+      // 1 batch paralel langsung memuat semua data agar UI muncul secepat mungkin
       await _reloadAllData();
-      return generatedCount;
+      _hasInitialized = true;
+
+      // Hanya panggil RPC recurring jika memang ada jadwal aktif yang jatuh tempo hari ini
+      if (_hasDueRecurring(now)) {
+        final generatedCount =
+            await _repository.processRecurringTransactions(now);
+        if (generatedCount > 0) {
+          await _reloadTransactionsAndRecurring();
+        }
+        return generatedCount;
+      }
+      return 0;
     } catch (e) {
       _errorMessage = 'Gagal memuat data keuangan: $e';
       notifyListeners();
@@ -277,18 +403,57 @@ class FinanceProvider extends ChangeNotifier {
     }
   }
 
-  Future<int> refresh({DateTime? today}) async {
+  Future<int> refresh({DateTime? today}) {
+    final ongoing = _ongoingRefresh;
+    if (ongoing != null) return ongoing;
+
+    final future = _runRefresh(today: today);
+    _ongoingRefresh = future;
+    future.whenComplete(() {
+      if (identical(_ongoingRefresh, future)) {
+        _ongoingRefresh = null;
+      }
+    });
+    return future;
+  }
+
+  Future<int> _runRefresh({DateTime? today}) async {
     _errorMessage = null;
     try {
-      final generatedCount =
-          await _repository.processRecurringTransactions(today ?? DateTime.now());
+      final now = today ?? DateTime.now();
+      _monthCache.clear();
+      // Langsung 1 round-trip paralel tanpa diblokir RPC recurring
       await _reloadAllData();
-      return generatedCount;
+      _hasInitialized = true;
+
+      if (_hasDueRecurring(now)) {
+        final generatedCount =
+            await _repository.processRecurringTransactions(now);
+        if (generatedCount > 0) {
+          await _reloadTransactionsAndRecurring();
+        }
+        return generatedCount;
+      }
+      return 0;
     } catch (e) {
       _errorMessage = 'Gagal menyegarkan data: $e';
       notifyListeners();
       return 0;
     }
+  }
+
+  Future<void> _reloadTransactionsAndRecurring() async {
+    final results = await Future.wait([
+      _repository.fetchTransactionsForMonth(
+        _selectedMonth.year,
+        _selectedMonth.month,
+      ),
+      _repository.fetchRecurringTransactions(),
+    ]);
+    _rebuildMonthCache(results[0] as List<TransactionModel>);
+    _recurringTransactions = results[1] as List<RecurringTransaction>;
+    _lastSyncedAt = DateTime.now();
+    notifyListeners();
   }
 
   Future<void> _reloadAllData() async {
@@ -300,12 +465,14 @@ class FinanceProvider extends ChangeNotifier {
       ),
       _repository.fetchRecurringTransactions(),
       _repository.fetchUserSettings(),
+      _repository.fetchSavingsGoals(),
     ]);
 
     _rebuildCategoriesIndex(results[0] as List<CategoryModel>);
     _rebuildMonthCache(results[1] as List<TransactionModel>);
     _recurringTransactions = results[2] as List<RecurringTransaction>;
     _settings = results[3] as UserSettingsModel;
+    _savingsGoals = _sortSavingsGoals(results[4] as List<SavingsGoalModel>);
     _lastSyncedAt = DateTime.now();
     notifyListeners();
   }
@@ -318,16 +485,29 @@ class FinanceProvider extends ChangeNotifier {
       1,
     );
     _errorMessage = null;
+
+    final targetYear = _selectedMonth.year;
+    final targetMonth = _selectedMonth.month;
+    final key = _monthKey(targetYear, targetMonth);
+    final reqSeq = ++_monthRequestSeq;
+
+    // Tampilkan data dari cache bulan seketika bila sudah pernah dibuka
+    final cached = _monthCache[key];
+    if (cached != null) {
+      _rebuildMonthCache(cached, year: targetYear, month: targetMonth);
+    }
     notifyListeners();
 
     try {
       final txs = await _repository.fetchTransactionsForMonth(
-        _selectedMonth.year,
-        _selectedMonth.month,
+        targetYear,
+        targetMonth,
       );
-      _rebuildMonthCache(txs);
+      if (reqSeq != _monthRequestSeq) return;
+      _rebuildMonthCache(txs, year: targetYear, month: targetMonth);
       notifyListeners();
     } catch (e) {
+      if (reqSeq != _monthRequestSeq) return;
       _errorMessage = 'Gagal memuat bulan yang dipilih: $e';
       notifyListeners();
     }
@@ -368,34 +548,51 @@ class FinanceProvider extends ChangeNotifier {
 
   // Transactions CRUD
   Future<void> saveTransaction(TransactionModel tx) async {
-    await _repository.saveTransaction(tx);
-    // Pindah otomatis ke bulan transaksi jika user menginput tanggal di bulan lain
-    if (tx.date.year != _selectedMonth.year ||
-        tx.date.month != _selectedMonth.month) {
-      _selectedMonth = DateTime(tx.date.year, tx.date.month, 1);
+    final saved = await _repository.saveTransaction(tx);
+    final movedMonth = saved.date.year != _selectedMonth.year ||
+        saved.date.month != _selectedMonth.month;
+
+    if (movedMonth) {
+      _selectedMonth = DateTime(saved.date.year, saved.date.month, 1);
+      final txs = await _repository.fetchTransactionsForMonth(
+        _selectedMonth.year,
+        _selectedMonth.month,
+      );
+      _rebuildMonthCache(txs);
+    } else {
+      // Langsung perbarui cache lokal dari respons server (hemat 1 round-trip)
+      _upsertTransactionInLocalCache(saved);
     }
-    final txs = await _repository.fetchTransactionsForMonth(
-      _selectedMonth.year,
-      _selectedMonth.month,
-    );
-    _rebuildMonthCache(txs);
     notifyListeners();
   }
 
   Future<void> deleteTransaction(String transactionId) async {
-    await _repository.deleteTransaction(transactionId);
-    final txs = await _repository.fetchTransactionsForMonth(
-      _selectedMonth.year,
-      _selectedMonth.month,
+    final previous = List<TransactionModel>.from(_monthTransactions);
+    _rebuildMonthCache(
+      _monthTransactions.where((t) => t.id != transactionId).toList(),
     );
-    _rebuildMonthCache(txs);
     notifyListeners();
+
+    try {
+      await _repository.deleteTransaction(transactionId);
+    } catch (_) {
+      _rebuildMonthCache(previous);
+      notifyListeners();
+      rethrow;
+    }
   }
 
   // Categories CRUD
   Future<CategoryModel> saveCategory(CategoryModel category) async {
     final saved = await _repository.saveCategory(category);
-    _rebuildCategoriesIndex(await _repository.fetchCategories());
+    final updated = List<CategoryModel>.from(_categories);
+    final idx = updated.indexWhere((c) => c.id == saved.id);
+    if (idx >= 0) {
+      updated[idx] = saved;
+    } else {
+      updated.add(saved);
+    }
+    _rebuildCategoriesIndex(updated);
     notifyListeners();
     return saved;
   }
@@ -407,14 +604,28 @@ class FinanceProvider extends ChangeNotifier {
     if (_selectedCategoryId == categoryId) {
       _selectedCategoryId = null;
     }
-    _rebuildCategoriesIndex(await _repository.fetchCategories());
+    final updated = List<CategoryModel>.from(_categories);
+    if (outcome == CategoryDeleteOutcome.archived) {
+      final idx = updated.indexWhere((c) => c.id == categoryId);
+      if (idx >= 0) {
+        updated[idx] = updated[idx].copyWith(isArchived: true);
+      }
+    } else {
+      updated.removeWhere((c) => c.id == categoryId);
+    }
+    _rebuildCategoriesIndex(updated);
     notifyListeners();
     return outcome;
   }
 
   Future<void> restoreCategory(String categoryId) async {
-    await _repository.restoreCategory(categoryId);
-    _rebuildCategoriesIndex(await _repository.fetchCategories());
+    final restored = await _repository.restoreCategory(categoryId);
+    final updated = List<CategoryModel>.from(_categories);
+    final idx = updated.indexWhere((c) => c.id == restored.id);
+    if (idx >= 0) {
+      updated[idx] = restored;
+    }
+    _rebuildCategoriesIndex(updated);
     notifyListeners();
   }
 
@@ -423,12 +634,25 @@ class FinanceProvider extends ChangeNotifier {
     RecurringTransaction recurring, {
     bool processImmediately = true,
   }) async {
-    await _repository.saveRecurringTransaction(recurring);
+    final saved = await _repository.saveRecurringTransaction(recurring);
     var generated = 0;
-    if (processImmediately && recurring.isActive) {
+    if (processImmediately &&
+        saved.isActive &&
+        !saved.nextRunDate.isAfter(Formatters.stripTime(DateTime.now()))) {
       generated = await _repository.processRecurringTransactions(DateTime.now());
+      await _reloadTransactionsAndRecurring();
+    } else {
+      final updated = List<RecurringTransaction>.from(_recurringTransactions);
+      final idx = updated.indexWhere((r) => r.id == saved.id);
+      if (idx >= 0) {
+        updated[idx] = saved;
+      } else {
+        updated.add(saved);
+      }
+      updated.sort((a, b) => a.nextRunDate.compareTo(b.nextRunDate));
+      _recurringTransactions = updated;
+      notifyListeners();
     }
-    await _reloadAllData();
     return generated;
   }
 
@@ -436,23 +660,202 @@ class FinanceProvider extends ChangeNotifier {
     RecurringTransaction recurring,
     bool isActive,
   ) async {
-    await _repository.saveRecurringTransaction(
-      recurring.copyWith(isActive: isActive),
-    );
-    _recurringTransactions = await _repository.fetchRecurringTransactions();
-    notifyListeners();
+    final previous = List<RecurringTransaction>.from(_recurringTransactions);
+    final optimistic = List<RecurringTransaction>.from(_recurringTransactions);
+    final idx = optimistic.indexWhere((r) => r.id == recurring.id);
+    if (idx >= 0) {
+      optimistic[idx] = recurring.copyWith(isActive: isActive);
+      _recurringTransactions = optimistic;
+      notifyListeners();
+    }
+
+    try {
+      final saved = await _repository.saveRecurringTransaction(
+        recurring.copyWith(isActive: isActive),
+      );
+      final synced = List<RecurringTransaction>.from(_recurringTransactions);
+      final syncedIdx = synced.indexWhere((r) => r.id == saved.id);
+      if (syncedIdx >= 0) {
+        synced[syncedIdx] = saved;
+        _recurringTransactions = synced;
+        notifyListeners();
+      }
+    } catch (_) {
+      _recurringTransactions = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> deleteRecurring(String recurringId) async {
-    await _repository.deleteRecurringTransaction(recurringId);
-    await _reloadAllData();
+    final previous = List<RecurringTransaction>.from(_recurringTransactions);
+    _recurringTransactions =
+        _recurringTransactions.where((r) => r.id != recurringId).toList();
+    notifyListeners();
+
+    try {
+      await _repository.deleteRecurringTransaction(recurringId);
+    } catch (_) {
+      _recurringTransactions = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<int> runRecurringCatchUp({DateTime? today}) async {
     final count =
         await _repository.processRecurringTransactions(today ?? DateTime.now());
-    await _reloadAllData();
+    if (count > 0) {
+      await _reloadTransactionsAndRecurring();
+    }
     return count;
+  }
+
+  // Tabungan (Celengan Target) CRUD & Mutasi
+  Future<SavingsGoalModel> saveSavingsGoal(SavingsGoalModel goal) async {
+    final saved = await _repository.saveSavingsGoal(goal);
+    final updated = List<SavingsGoalModel>.from(_savingsGoals);
+    final idx = updated.indexWhere((g) => g.id == saved.id);
+    if (idx >= 0) {
+      updated[idx] = saved;
+    } else {
+      updated.add(saved);
+    }
+    _savingsGoals = _sortSavingsGoals(updated);
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteSavingsGoal(String goalId) async {
+    final previous = List<SavingsGoalModel>.from(_savingsGoals);
+    _savingsGoals = _savingsGoals.where((g) => g.id != goalId).toList();
+    notifyListeners();
+
+    try {
+      await _repository.deleteSavingsGoal(goalId);
+    } catch (_) {
+      _savingsGoals = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<List<SavingsEntryModel>> fetchSavingsEntries(String goalId) {
+    return _repository.fetchSavingsEntries(goalId);
+  }
+
+  String? _resolveSavingsCashflowCategoryId(SavingsEntryType type) {
+    if (type == SavingsEntryType.deposit) {
+      final expenses = activeCategories(type: TransactionType.expense);
+      if (expenses.isEmpty) return null;
+      for (final c in expenses) {
+        if (c.iconKey == 'savings' ||
+            c.name.toLowerCase().contains('tabung')) {
+          return c.id;
+        }
+      }
+      for (final c in expenses) {
+        if (c.iconKey == 'more_horiz' ||
+            c.name.toLowerCase().contains('lainnya')) {
+          return c.id;
+        }
+      }
+      return expenses.first.id;
+    }
+
+    final incomes = activeCategories(type: TransactionType.income);
+    if (incomes.isEmpty) return null;
+    for (final c in incomes) {
+      if (c.iconKey == 'savings' || c.name.toLowerCase().contains('tabung')) {
+        return c.id;
+      }
+    }
+    return incomes.first.id;
+  }
+
+  String _buildLinkedSavingsNote({
+    required SavingsGoalModel goal,
+    required SavingsEntryType type,
+    required String note,
+  }) {
+    final trimmed = note.trim();
+    final raw = trimmed.isNotEmpty
+        ? '${type.label} ${goal.name}: $trimmed'
+        : '${type.label} Tabungan: ${goal.name}';
+    return raw.length > 60 ? raw.substring(0, 60) : raw;
+  }
+
+  Future<SavingsGoalModel> recordSavingsEntry({
+    required SavingsGoalModel goal,
+    required SavingsEntryType type,
+    required int amount,
+    String note = '',
+    DateTime? date,
+    bool syncWithCashflow = true,
+    String paymentMethod = 'Tunai',
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError('Nominal harus lebih dari Rp 0');
+    }
+    if (type == SavingsEntryType.withdraw && amount > goal.currentAmount) {
+      throw StateError('Saldo tabungan tidak mencukupi untuk penarikan ini');
+    }
+
+    final entryDate = Formatters.stripTime(date ?? DateTime.now());
+    TransactionModel? linkedTx;
+
+    if (syncWithCashflow) {
+      final categoryId = _resolveSavingsCashflowCategoryId(type);
+      if (categoryId != null) {
+        linkedTx = await _repository.saveTransaction(
+          TransactionModel(
+            id: '',
+            categoryId: categoryId,
+            type: type == SavingsEntryType.deposit
+                ? TransactionType.expense
+                : TransactionType.income,
+            amount: amount,
+            note: _buildLinkedSavingsNote(goal: goal, type: type, note: note),
+            paymentMethod: paymentMethod,
+            date: entryDate,
+          ),
+        );
+      }
+    }
+
+    try {
+      final updatedGoal = await _repository.recordSavingsEntry(
+        goalId: goal.id,
+        type: type,
+        amount: amount,
+        note: note,
+        date: entryDate,
+        linkedTransactionId: linkedTx?.id,
+      );
+
+      final nextGoals = List<SavingsGoalModel>.from(_savingsGoals);
+      final goalIdx = nextGoals.indexWhere((g) => g.id == updatedGoal.id);
+      if (goalIdx >= 0) {
+        nextGoals[goalIdx] = updatedGoal;
+      } else {
+        nextGoals.add(updatedGoal);
+      }
+      _savingsGoals = _sortSavingsGoals(nextGoals);
+
+      if (linkedTx != null) {
+        _upsertTransactionInLocalCache(linkedTx);
+      }
+      notifyListeners();
+      return updatedGoal;
+    } catch (_) {
+      // Rollback transaksi tertaut bila pencatatan mutasi celengan gagal
+      if (linkedTx != null) {
+        try {
+          await _repository.deleteTransaction(linkedTx.id);
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   // Budget & Profile
@@ -481,9 +884,14 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   void resetSessionData() {
+    _hasInitialized = false;
+    _ongoingInit = null;
+    _ongoingRefresh = null;
+    _monthCache.clear();
     _rebuildCategoriesIndex(const []);
     _rebuildMonthCache(const []);
     _recurringTransactions = const [];
+    _savingsGoals = const [];
     _settings = const UserSettingsModel(monthlyBudget: 0);
     _searchQuery = '';
     _selectedCategoryId = null;

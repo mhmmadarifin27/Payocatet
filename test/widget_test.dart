@@ -30,6 +30,16 @@ void main() {
     expect(find.text('Budget'), findsOneWidget);
     expect(find.text('CATAT'), findsOneWidget);
 
+    // Kotak kategori mengambang berisi 8 tombol (7 kategori + Lihat Semua)
+    expect(find.text('Makan'), findsOneWidget);
+    expect(find.text('Ngopi'), findsOneWidget);
+    expect(find.text('Transportasi'), findsOneWidget);
+    expect(find.text('Belanja'), findsOneWidget);
+    expect(find.text('Tagihan'), findsOneWidget);
+    expect(find.text('Hiburan'), findsOneWidget);
+    expect(find.text('Lainnya'), findsOneWidget);
+    expect(find.text('Lihat Semua'), findsNWidgets(2));
+
     // Ketuk tombol bulat tengah CATAT
     await tester.tap(find.text('CATAT'));
     await tester.pumpAndSettle();
@@ -256,6 +266,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SplashScreen), findsNothing);
       expect(find.text('Masuk'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Fitur Tabungan dapat diakses dari Beranda, buat target, setor, dan tarik dana',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll ke kartu Tabungan Saya di Beranda dan buka halaman Tabungan
+      final savingsCard = find.text('Tabungan Saya');
+      await tester.scrollUntilVisible(
+        savingsCard,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(savingsCard, findsOneWidget);
+
+      await tester.tap(savingsCard);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Belum ada target tabungan'), findsOneWidget);
+
+      // Buat target pertama
+      await tester.tap(find.text('Buat Target Pertama'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama Target'),
+        'Dana Darurat',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Target Nominal'),
+        '100000',
+      );
+      await tester.pump();
+
+      final saveGoalBtn = find.text('Simpan Target');
+      await tester.ensureVisible(saveGoalBtn);
+      await tester.tap(saveGoalBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dana Darurat'), findsOneWidget);
+      expect(find.text('0%'), findsNWidgets(2));
+
+      // Setor Rp 50.000 lewat tombol nominal cepat
+      await tester.tap(find.text('Setor'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('+50rb'));
+      await tester.pump();
+
+      final saveDepositBtn = find.text('Simpan Setoran');
+      await tester.ensureVisible(saveDepositBtn);
+      await tester.tap(saveDepositBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('50%'), findsNWidgets(2));
+      expect(find.text('Rp 50.000'), findsNWidgets(2));
+
+      // Tarik Rp 20.000
+      await tester.tap(find.text('Tarik'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('+20rb'));
+      await tester.pump();
+
+      final withdrawBtn = find.text('Tarik Tabungan');
+      await tester.ensureVisible(withdrawBtn);
+      await tester.tap(withdrawBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('30%'), findsNWidgets(2));
+      expect(find.text('Rp 30.000'), findsNWidgets(2));
     },
   );
 }

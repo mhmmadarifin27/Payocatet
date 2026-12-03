@@ -6,6 +6,7 @@ import '../core/constants/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../widgets/category_icon_badge.dart';
 import '../widgets/payocatet_brand.dart';
 
 class StatsScreen extends StatefulWidget {
@@ -284,19 +285,11 @@ class _StatsScreenState extends State<StatsScreen> {
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color:
-                                    item.category.color.withValues(alpha: 0.16),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                item.category.icon,
-                                color: item.category.color,
-                                size: 20,
-                              ),
+                            CategoryIconBadge(
+                              iconKey: item.category.iconKey,
+                              color: item.category.color,
+                              size: 42,
+                              showShadow: false,
                             ),
                             const SizedBox(width: 12),
                             Expanded(

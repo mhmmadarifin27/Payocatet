@@ -5,6 +5,8 @@ import '../core/utils/formatters.dart';
 import '../core/utils/recurring_date_helper.dart';
 import '../models/category_model.dart';
 import '../models/recurring_model.dart';
+import '../models/savings_entry_model.dart';
+import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/user_settings_model.dart';
 import 'finance_repository.dart';
@@ -289,5 +291,145 @@ class SupabaseFinanceRepository implements FinanceRepository {
         .select()
         .single();
     return UserSettingsModel.fromJson(row);
+  }
+
+  bool _isMissingSavingsSchemaError(PostgrestException e) {
+    final code = e.code ?? '';
+    final msg = e.message.toLowerCase();
+    return code == '42P01' ||
+        code == 'PGRST205' ||
+        code == 'PGRST202' ||
+        msg.contains('savings_goals') ||
+        msg.contains('record_savings_entry');
+  }
+
+  @override
+  Future<List<SavingsGoalModel>> fetchSavingsGoals() async {
+    try {
+      final rows = await _client
+          .from('savings_goals')
+          .select()
+          .eq('user_id', _userId)
+          .order('is_completed', ascending: true)
+          .order('created_at', ascending: false);
+
+      return (rows as List)
+          .map((e) => SavingsGoalModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      // Fallback aman bila migrasi SQL tabungan belum dijalankan di Supabase
+      if (_isMissingSavingsSchemaError(e)) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<SavingsGoalModel> saveSavingsGoal(SavingsGoalModel goal) async {
+    final payload = <String, dynamic>{
+      'name': goal.name.trim(),
+      'target_amount': goal.targetAmount,
+      'icon_key': goal.iconKey,
+      'color_hex': goal.colorHex,
+      'deadline':
+          goal.deadline != null ? Formatters.dateOnly(goal.deadline!) : null,
+      'is_completed': goal.currentAmount >= goal.targetAmount,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+
+    try {
+      if (goal.id.isEmpty) {
+        final inserted = await _client
+            .from('savings_goals')
+            .insert({
+              ...payload,
+              'user_id': _userId,
+              'current_amount': goal.currentAmount,
+            })
+            .select()
+            .single();
+        return SavingsGoalModel.fromJson(inserted);
+      }
+
+      final updated = await _client
+          .from('savings_goals')
+          .update(payload)
+          .eq('id', goal.id)
+          .eq('user_id', _userId)
+          .select()
+          .single();
+      return SavingsGoalModel.fromJson(updated);
+    } on PostgrestException catch (e) {
+      if (_isMissingSavingsSchemaError(e)) {
+        throw StateError(
+          'Tabel tabungan belum dibuat di Supabase. Jalankan skrip supabase/migrations_savings.sql di SQL Editor Supabase terlebih dahulu.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> deleteSavingsGoal(String goalId) async {
+    await _client
+        .from('savings_goals')
+        .delete()
+        .eq('id', goalId)
+        .eq('user_id', _userId);
+  }
+
+  @override
+  Future<List<SavingsEntryModel>> fetchSavingsEntries(String goalId) async {
+    try {
+      final rows = await _client
+          .from('savings_entries')
+          .select()
+          .eq('user_id', _userId)
+          .eq('goal_id', goalId)
+          .order('date', ascending: false)
+          .order('created_at', ascending: false);
+
+      return (rows as List)
+          .map((e) => SavingsEntryModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      if (_isMissingSavingsSchemaError(e)) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<SavingsGoalModel> recordSavingsEntry({
+    required String goalId,
+    required SavingsEntryType type,
+    required int amount,
+    String note = '',
+    DateTime? date,
+    String? linkedTransactionId,
+  }) async {
+    try {
+      final result = await _client.rpc(
+        'record_savings_entry',
+        params: {
+          'p_goal_id': goalId,
+          'p_type': type.dbValue,
+          'p_amount': amount,
+          'p_note': note.trim(),
+          'p_date': Formatters.dateOnly(date ?? DateTime.now()),
+          'p_linked_transaction_id': linkedTransactionId,
+        },
+      );
+      return SavingsGoalModel.fromJson(Map<String, dynamic>.from(result as Map));
+    } on PostgrestException catch (e) {
+      if (_isMissingSavingsSchemaError(e)) {
+        throw StateError(
+          'Fungsi tabungan belum aktif di Supabase. Jalankan skrip supabase/migrations_savings.sql di SQL Editor Supabase terlebih dahulu.',
+        );
+      }
+      rethrow;
+    }
   }
 }

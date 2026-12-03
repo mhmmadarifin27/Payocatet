@@ -5,6 +5,8 @@ import '../core/utils/formatters.dart';
 import '../core/utils/recurring_date_helper.dart';
 import '../models/category_model.dart';
 import '../models/recurring_model.dart';
+import '../models/savings_entry_model.dart';
+import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/user_settings_model.dart';
 import 'finance_repository.dart';
@@ -20,6 +22,8 @@ class LocalFinanceRepository implements FinanceRepository {
   final List<CategoryModel> _categories = [];
   final List<TransactionModel> _transactions = [];
   final List<RecurringTransaction> _recurring = [];
+  final List<SavingsGoalModel> _savingsGoals = [];
+  final List<SavingsEntryModel> _savingsEntries = [];
   UserSettingsModel _settings = const UserSettingsModel(monthlyBudget: 0);
 
   @override
@@ -228,5 +232,115 @@ class LocalFinanceRepository implements FinanceRepository {
       updatedAt: DateTime.now(),
     );
     return _settings;
+  }
+
+  @override
+  Future<List<SavingsGoalModel>> fetchSavingsGoals() async {
+    final sorted = List<SavingsGoalModel>.from(_savingsGoals)
+      ..sort((a, b) {
+        if (a.isCompleted != b.isCompleted) {
+          return a.isCompleted ? 1 : -1;
+        }
+        final aCreated = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bCreated = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bCreated.compareTo(aCreated);
+      });
+    return sorted;
+  }
+
+  @override
+  Future<SavingsGoalModel> saveSavingsGoal(SavingsGoalModel goal) async {
+    final now = DateTime.now();
+    final isCompleted = goal.currentAmount >= goal.targetAmount;
+    final normalized = goal.id.isEmpty
+        ? goal.copyWith(
+            id: _uuid.v4(),
+            name: goal.name.trim(),
+            isCompleted: isCompleted,
+            createdAt: now,
+            updatedAt: now,
+          )
+        : goal.copyWith(
+            name: goal.name.trim(),
+            isCompleted: isCompleted,
+            updatedAt: now,
+          );
+
+    final idx = _savingsGoals.indexWhere((g) => g.id == normalized.id);
+    if (idx >= 0) {
+      _savingsGoals[idx] = normalized;
+    } else {
+      _savingsGoals.add(normalized);
+    }
+    return normalized;
+  }
+
+  @override
+  Future<void> deleteSavingsGoal(String goalId) async {
+    _savingsGoals.removeWhere((g) => g.id == goalId);
+    _savingsEntries.removeWhere((e) => e.goalId == goalId);
+  }
+
+  @override
+  Future<List<SavingsEntryModel>> fetchSavingsEntries(String goalId) async {
+    final list = _savingsEntries.where((e) => e.goalId == goalId).toList()
+      ..sort((a, b) {
+        final dateCmp = b.date.compareTo(a.date);
+        if (dateCmp != 0) return dateCmp;
+        final aCreated = a.createdAt ?? a.date;
+        final bCreated = b.createdAt ?? b.date;
+        return bCreated.compareTo(aCreated);
+      });
+    return list;
+  }
+
+  @override
+  Future<SavingsGoalModel> recordSavingsEntry({
+    required String goalId,
+    required SavingsEntryType type,
+    required int amount,
+    String note = '',
+    DateTime? date,
+    String? linkedTransactionId,
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError('Nominal harus lebih dari Rp 0');
+    }
+
+    final idx = _savingsGoals.indexWhere((g) => g.id == goalId);
+    if (idx < 0) {
+      throw StateError('Target tabungan tidak ditemukan');
+    }
+
+    final current = _savingsGoals[idx];
+    if (type == SavingsEntryType.withdraw && amount > current.currentAmount) {
+      throw StateError('Saldo tabungan tidak mencukupi untuk penarikan ini');
+    }
+
+    final nextAmount = type == SavingsEntryType.deposit
+        ? current.currentAmount + amount
+        : current.currentAmount - amount;
+    final now = DateTime.now();
+
+    _savingsEntries.add(
+      SavingsEntryModel(
+        id: _uuid.v4(),
+        goalId: goalId,
+        type: type,
+        amount: amount,
+        note: note.trim(),
+        date: Formatters.stripTime(date ?? now),
+        linkedTransactionId: linkedTransactionId,
+        createdAt: now,
+      ),
+    );
+
+    final updated = current.copyWith(
+      currentAmount: nextAmount,
+      isCompleted: nextAmount >= current.targetAmount,
+      updatedAt: now,
+    );
+    _savingsGoals[idx] = updated;
+    return updated;
   }
 }

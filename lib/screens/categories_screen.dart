@@ -7,6 +7,7 @@ import '../models/category_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../repositories/finance_repository.dart';
+import '../widgets/category_icon_badge.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -244,18 +245,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                     const SizedBox(height: 8),
                     Center(
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: previewColor,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          AppIcons.resolve(_iconKey),
-                          color: Colors.white,
-                          size: 28,
-                        ),
+                      child: CategoryIconBadge(
+                        iconKey: _iconKey,
+                        color: previewColor,
+                        size: 62,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -282,7 +275,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 48,
+                      height: 52,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: iconKeys.length,
@@ -291,29 +284,29 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           final key = iconKeys[index];
                           final selected = key == _iconKey;
                           return InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => setState(() => _iconKey = key),
-                            child: Container(
-                              width: 44,
-                              height: 44,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.all(2.5),
                               decoration: BoxDecoration(
-                                color: selected
-                                    ? AppColors.softCream
-                                    : colorScheme.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
                                       ? AppColors.goldenYellow
-                                      : colorScheme.outlineVariant,
-                                  width: selected ? 1.8 : 1,
+                                      : Colors.transparent,
+                                  width: 2.2,
                                 ),
                               ),
-                              child: Icon(
-                                AppIcons.resolve(key),
-                                size: 20,
+                              child: CategoryIconBadge(
+                                iconKey: key,
                                 color: selected
                                     ? previewColor
-                                    : colorScheme.onSurfaceVariant,
+                                    : colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.72),
+                                size: 42,
+                                muted: !selected,
+                                showShadow: selected,
                               ),
                             ),
                           );
@@ -420,14 +413,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       horizontal: 14,
                       vertical: 4,
                     ),
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: cat.color.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(cat.icon, color: cat.color, size: 20),
+                    leading: CategoryIconBadge(
+                      iconKey: cat.iconKey,
+                      color: cat.color,
+                      size: 42,
+                      showShadow: false,
                     ),
                     title: Text(
                       cat.name,
@@ -475,18 +465,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     border: Border.all(color: colorScheme.outlineVariant),
                   ),
                   child: ListTile(
-                    leading: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: cat.color.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        cat.icon,
-                        color: cat.color.withValues(alpha: 0.65),
-                        size: 19,
-                      ),
+                    leading: CategoryIconBadge(
+                      iconKey: cat.iconKey,
+                      color: cat.color,
+                      size: 40,
+                      muted: true,
+                      showShadow: false,
                     ),
                     title: Text(
                       cat.name,

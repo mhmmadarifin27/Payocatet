@@ -6,8 +6,11 @@ import 'package:flutter_application_1/core/utils/formatters.dart';
 import 'package:flutter_application_1/core/utils/recurring_date_helper.dart';
 import 'package:flutter_application_1/models/category_model.dart';
 import 'package:flutter_application_1/models/recurring_model.dart';
+import 'package:flutter_application_1/models/savings_entry_model.dart';
+import 'package:flutter_application_1/models/savings_goal_model.dart';
 import 'package:flutter_application_1/models/transaction_model.dart';
 import 'package:flutter_application_1/models/transaction_type.dart';
+import 'package:flutter_application_1/providers/finance_provider.dart';
 import 'package:flutter_application_1/repositories/finance_repository.dart';
 import 'package:flutter_application_1/repositories/local_finance_repository.dart';
 
@@ -159,6 +162,127 @@ void main() {
       final restored = (await repo.fetchCategories())
           .firstWhere((c) => c.id == DefaultCategories.expFoodId);
       expect(restored.isArchived, isFalse);
+    });
+  });
+
+  group('Savings Goals (Tabungan)', () {
+    test('hitung progress, sisa nominal, dan saran setor harian', () {
+      final goal = SavingsGoalModel(
+        id: 'g1',
+        name: 'Dana Darurat',
+        targetAmount: 100000,
+        currentAmount: 25000,
+        deadline: DateTime(2026, 12, 10),
+      );
+
+      expect(goal.progressRatio, 0.25);
+      expect(goal.progressPercent, 25);
+      expect(goal.remainingAmount, 75000);
+      // 6 Des..10 Des = 5 hari inklusif -> 75.000 / 5 = 15.000/hari
+      expect(
+        goal.recommendedDailyDeposit(referenceNow: DateTime(2026, 12, 6)),
+        15000,
+      );
+    });
+
+    test('setor, tarik, status tercapai 100%, dan blokir tarik melebihi saldo', () async {
+      final repo = LocalFinanceRepository();
+      final created = await repo.saveSavingsGoal(
+        const SavingsGoalModel(
+          id: '',
+          name: 'Beli Sepatu',
+          targetAmount: 100000,
+        ),
+      );
+      expect(created.currentAmount, 0);
+      expect(created.isCompleted, isFalse);
+
+      // Penarikan melebihi saldo harus ditolak
+      expect(
+        () => repo.recordSavingsEntry(
+          goalId: created.id,
+          type: SavingsEntryType.withdraw,
+          amount: 10000,
+        ),
+        throwsStateError,
+      );
+
+      // Setor mencapai target -> otomatis tercapai
+      final reached = await repo.recordSavingsEntry(
+        goalId: created.id,
+        type: SavingsEntryType.deposit,
+        amount: 100000,
+        note: 'Uang harian',
+      );
+      expect(reached.currentAmount, 100000);
+      expect(reached.isCompleted, isTrue);
+
+      // Tarik sebagian -> tidak lagi 100%
+      final withdrawn = await repo.recordSavingsEntry(
+        goalId: created.id,
+        type: SavingsEntryType.withdraw,
+        amount: 30000,
+        note: 'Keperluan mendadak',
+      );
+      expect(withdrawn.currentAmount, 70000);
+      expect(withdrawn.isCompleted, isFalse);
+
+      final entries = await repo.fetchSavingsEntries(created.id);
+      expect(entries.length, 2);
+    });
+
+    test('FinanceProvider menyinkronkan setor/tarik tabungan ke arus kas & reset sesi', () async {
+      final repo = LocalFinanceRepository();
+      final provider = FinanceProvider(repository: repo);
+      await provider.initialize();
+
+      // Catat pemasukan uang harian Rp 100.000
+      await provider.saveTransaction(
+        TransactionModel(
+          id: '',
+          categoryId: DefaultCategories.incSalaryId,
+          type: TransactionType.income,
+          amount: 100000,
+          note: 'Uang harian',
+          paymentMethod: 'Tunai',
+          date: DateTime.now(),
+        ),
+      );
+      expect(provider.netBalanceMonth, 100000);
+
+      final goal = await provider.saveSavingsGoal(
+        const SavingsGoalModel(
+          id: '',
+          name: 'Dana Darurat',
+          targetAmount: 200000,
+        ),
+      );
+
+      // Setor Rp 40.000 terhubung arus kas -> saldo utama berkurang jadi Rp 60.000
+      final afterDeposit = await provider.recordSavingsEntry(
+        goal: goal,
+        type: SavingsEntryType.deposit,
+        amount: 40000,
+        syncWithCashflow: true,
+      );
+      expect(afterDeposit.currentAmount, 40000);
+      expect(provider.totalSavingsAmount, 40000);
+      expect(provider.netBalanceMonth, 60000);
+
+      // Tarik Rp 15.000 terhubung arus kas -> saldo utama bertambah jadi Rp 75.000
+      final afterWithdraw = await provider.recordSavingsEntry(
+        goal: afterDeposit,
+        type: SavingsEntryType.withdraw,
+        amount: 15000,
+        syncWithCashflow: true,
+      );
+      expect(afterWithdraw.currentAmount, 25000);
+      expect(provider.totalSavingsAmount, 25000);
+      expect(provider.netBalanceMonth, 75000);
+
+      provider.resetSessionData();
+      expect(provider.savingsGoals, isEmpty);
+      expect(provider.totalSavingsAmount, 0);
     });
   });
 }

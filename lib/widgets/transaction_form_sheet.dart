@@ -8,6 +8,7 @@ import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import 'category_icon_badge.dart';
 
 Future<void> showTransactionFormSheet(
   BuildContext context, {
@@ -398,23 +399,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppColors.charcoalDark
-                                            .withValues(alpha: 0.12)
-                                        : cat.color.withValues(alpha: 0.16),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    cat.icon,
-                                    color: isSelected
-                                        ? AppColors.charcoalDark
-                                        : cat.color,
-                                    size: 18,
-                                  ),
+                                CategoryIconBadge(
+                                  iconKey: cat.iconKey,
+                                  color: cat.color,
+                                  size: 38,
+                                  showShadow: false,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(

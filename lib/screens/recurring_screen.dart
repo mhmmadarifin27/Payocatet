@@ -7,6 +7,7 @@ import '../core/utils/formatters.dart';
 import '../models/recurring_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../widgets/category_icon_badge.dart';
 
 class RecurringScreen extends StatelessWidget {
   const RecurringScreen({super.key});
@@ -220,22 +221,14 @@ class RecurringScreen extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: item.isActive
-                                  ? AppColors.goldenYellow
-                                  : colorScheme.surfaceContainerHighest,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              cat?.icon ?? Icons.autorenew_rounded,
-                              color: item.isActive
-                                  ? AppColors.charcoalDark
-                                  : colorScheme.onSurfaceVariant,
-                              size: 22,
-                            ),
+                          CategoryIconBadge(
+                            iconKey: cat?.iconKey ?? 'more_horiz',
+                            color: item.isActive
+                                ? (cat?.color ?? AppColors.goldenYellow)
+                                : colorScheme.outline,
+                            size: 44,
+                            muted: !item.isActive,
+                            showShadow: false,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -488,7 +481,12 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
                         value: c.id,
                         child: Row(
                           children: [
-                            Icon(c.icon, size: 18, color: c.color),
+                            CategoryIconBadge(
+                              iconKey: c.iconKey,
+                              color: c.color,
+                              size: 26,
+                              showShadow: false,
+                            ),
                             const SizedBox(width: 8),
                             Text(c.name),
                           ],

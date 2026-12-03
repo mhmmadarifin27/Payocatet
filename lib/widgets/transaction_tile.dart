@@ -4,6 +4,7 @@ import '../core/constants/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
 import '../models/transaction_model.dart';
+import 'category_icon_badge.dart';
 
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
@@ -26,7 +27,7 @@ class TransactionTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final accent = category?.color ?? const Color(0xFF64748B);
-    final icon = category?.icon ?? Icons.category_rounded;
+    final iconKey = category?.iconKey ?? 'more_horiz';
     final categoryName = category?.name ?? 'Tanpa Kategori';
     final displayTitle =
         transaction.note.trim().isNotEmpty ? transaction.note : categoryName;
@@ -70,14 +71,11 @@ class TransactionTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: accent, size: 21),
+              CategoryIconBadge(
+                iconKey: iconKey,
+                color: accent,
+                size: 42,
+                showShadow: false,
               ),
               const SizedBox(width: 12),
               Expanded(

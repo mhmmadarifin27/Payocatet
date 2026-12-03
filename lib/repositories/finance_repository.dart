@@ -1,5 +1,7 @@
 import '../models/category_model.dart';
 import '../models/recurring_model.dart';
+import '../models/savings_entry_model.dart';
+import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/user_settings_model.dart';
 
@@ -30,4 +32,18 @@ abstract class FinanceRepository {
 
   Future<UserSettingsModel> fetchUserSettings();
   Future<UserSettingsModel> updateMonthlyBudget(int monthlyBudget);
+
+  // Fitur Tabungan (Celengan Target)
+  Future<List<SavingsGoalModel>> fetchSavingsGoals();
+  Future<SavingsGoalModel> saveSavingsGoal(SavingsGoalModel goal);
+  Future<void> deleteSavingsGoal(String goalId);
+  Future<List<SavingsEntryModel>> fetchSavingsEntries(String goalId);
+  Future<SavingsGoalModel> recordSavingsEntry({
+    required String goalId,
+    required SavingsEntryType type,
+    required int amount,
+    String note = '',
+    DateTime? date,
+    String? linkedTransactionId,
+  });
 }
