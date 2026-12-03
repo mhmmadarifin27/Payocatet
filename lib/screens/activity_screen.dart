@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
+import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
@@ -47,17 +49,29 @@ class _ActivityScreenState extends State<ActivityScreen> {
       );
   }
 
+  Future<void> _openFilterSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _ActivityFilterSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
     final provider = context.watch<FinanceProvider>();
     final groups = provider.groupedTransactions;
-    final activeCats =
-        provider.activeCategories(type: provider.selectedTypeFilter);
-    final hasActiveFilters = provider.searchQuery.isNotEmpty ||
-        provider.selectedCategoryId != null ||
-        provider.selectedTypeFilter != null;
+    final activeFilterCount = provider.activeFilterCount;
+    final hasActiveFilters = provider.hasActivityFilters;
+    final netAmount = provider.filteredNetAmount;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -69,7 +83,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             parent: BouncingScrollPhysics(),
           ),
           slivers: [
-            // Header Kuning Emas + Pil Bulan Gelap + Search Bar
+            // Header Kuning Emas + Search Bar menyatu dengan tombol Filter
             SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,100 +116,255 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             ],
                           ),
                           const SizedBox(height: 14),
-                          TextField(
-                            controller: _searchController,
-                            onChanged: provider.setSearchQuery,
-                            decoration: InputDecoration(
-                              hintText: 'Cari catatan transaksi...',
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: const BorderSide(
-                                  color: AppColors.charcoalDark,
-                                  width: 1.5,
+                          // Kotak Pencarian + Tombol Filter di kanan (gaya referensi)
+                          Container(
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
-                              ),
-                              suffixIcon: provider.searchQuery.isNotEmpty
-                                  ? IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      icon: const Icon(Icons.close_rounded),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        provider.setSearchQuery('');
-                                      },
-                                    )
-                                  : null,
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _searchController,
+                                    onChanged: provider.setSearchQuery,
+                                    decoration: InputDecoration(
+                                      hintText: 'Cari catatan transaksi...',
+                                      filled: false,
+                                      prefixIcon: Icon(
+                                        Icons.search_rounded,
+                                        color: isDark
+                                            ? AppColors.goldenYellow
+                                            : AppColors.charcoalDark,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 12,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      suffixIcon:
+                                          provider.searchQuery.isNotEmpty
+                                              ? IconButton(
+                                                  tooltip: 'Hapus pencarian',
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                    size: 18,
+                                                  ),
+                                                  onPressed: () {
+                                                    _searchController.clear();
+                                                    provider.setSearchQuery('');
+                                                  },
+                                                )
+                                              : null,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: colorScheme.outlineVariant
+                                      .withValues(alpha: 0.7),
+                                ),
+                                InkWell(
+                                  borderRadius: const BorderRadius.horizontal(
+                                    right: Radius.circular(14),
+                                  ),
+                                  onTap: () => _openFilterSheet(context),
+                                  child: SizedBox(
+                                    width: 52,
+                                    height: 48,
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.tune_rounded,
+                                          size: 22,
+                                          color: activeFilterCount > 0
+                                              ? AppColors.goldenYellowDeep
+                                              : (isDark
+                                                  ? Colors.white
+                                                  : AppColors.charcoalDark),
+                                        ),
+                                        if (activeFilterCount > 0)
+                                          Positioned(
+                                            top: 7,
+                                            right: 9,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 5,
+                                                vertical: 1,
+                                              ),
+                                              decoration: const BoxDecoration(
+                                                color: AppColors.charcoalDark,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Text(
+                                                '$activeFilterCount',
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: AppColors.goldenYellow,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  // Filter Chips bergaya Pil Charcoal Dark saat aktif
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        _ActivityFilterPill(
-                          label: 'Semua',
-                          isSelected: provider.selectedTypeFilter == null &&
-                              provider.selectedCategoryId == null,
-                          onTap: () {
-                            _searchController.clear();
-                            provider.clearFilters();
-                          },
+                  // Strip Ringkasan Periode & Total Bersih (gaya referensi: Bulan Ini  -Rp543.000 >)
+                  Material(
+                    color: colorScheme.surfaceContainerLowest,
+                    child: InkWell(
+                      onTap: () => _openFilterSheet(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 13,
                         ),
-                        const SizedBox(width: 8),
-                        _ActivityFilterPill(
-                          label: 'Pengeluaran',
-                          isSelected: provider.selectedTypeFilter ==
-                              TransactionType.expense,
-                          onTap: () =>
-                              provider.setTypeFilter(TransactionType.expense),
-                        ),
-                        const SizedBox(width: 8),
-                        _ActivityFilterPill(
-                          label: 'Pemasukan',
-                          isSelected: provider.selectedTypeFilter ==
-                              TransactionType.income,
-                          onTap: () =>
-                              provider.setTypeFilter(TransactionType.income),
-                        ),
-                        const SizedBox(width: 8),
-                        ...activeCats.map((cat) {
-                          final shortName = cat.name.split(' ').first;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: _ActivityFilterPill(
-                              label: shortName,
-                              isSelected: provider.selectedCategoryId == cat.id,
-                              onTap: () => provider.setCategoryFilter(cat.id),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: colorScheme.outlineVariant
+                                  .withValues(alpha: 0.65),
                             ),
-                          );
-                        }),
-                      ],
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                provider.activityPeriodLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              Formatters.rupiah(netAmount, showSign: true),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: netAmount > 0
+                                    ? AppColors.income
+                                    : (netAmount < 0
+                                        ? (isDark
+                                            ? AppColors.goldenYellow
+                                            : AppColors.charcoalDark)
+                                        : colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: const BoxDecoration(
+                                color: AppColors.goldenYellow,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 17,
+                                color: AppColors.charcoalDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  // Strip Tag Filter Aktif (muncul hanya saat ada filter aktif)
+                  if (activeFilterCount > 0) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (provider.selectedTypeFilter != null)
+                            _ActiveFilterChip(
+                              label: provider.selectedTypeFilter!.label,
+                              onRemove: () => provider
+                                  .setTypeFilter(provider.selectedTypeFilter),
+                            ),
+                          if (provider.activityDatePreset !=
+                              ActivityDatePreset.selectedMonth)
+                            _ActiveFilterChip(
+                              label: provider.activityPeriodLabel,
+                              onRemove: () => provider.applyActivityFilters(
+                                typeFilter: provider.selectedTypeFilter,
+                                categoryIds: provider.selectedCategoryIds,
+                                paymentMethods: provider.selectedPaymentMethods,
+                                datePreset: ActivityDatePreset.selectedMonth,
+                              ),
+                            ),
+                          ...provider.selectedCategoryIds.map((id) {
+                            final name = provider.categoryById(id)?.name ??
+                                'Kategori';
+                            return _ActiveFilterChip(
+                              label: name.split(' ').first,
+                              onRemove: () => provider.setCategoryFilter(id),
+                            );
+                          }),
+                          ...provider.selectedPaymentMethods.map(
+                            (method) => _ActiveFilterChip(
+                              label: method,
+                              onRemove: () =>
+                                  provider.togglePaymentMethodFilter(method),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                provider.clearFilters(clearSearch: false),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'Hapus semua',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                 ],
               ),
             ),
-            if (provider.isLoading)
+            if (provider.isLoading || provider.isLoadingActivityFilter)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(child: CircularProgressIndicator()),
@@ -219,7 +388,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       Text(
                         hasActiveFilters
                             ? 'Tidak ada transaksi cocok'
-                            : 'Belum ada aktivitas bulan ini',
+                            : 'Belum ada aktivitas',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -287,7 +456,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                               ],
                               if (group.expenseTotal > 0)
                                 Text(
-                                  Formatters.rupiah(group.expenseTotal),
+                                  '-${Formatters.rupiah(group.expenseTotal)}',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                     fontWeight: FontWeight.w700,
@@ -347,43 +516,548 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }
 }
 
-class _ActivityFilterPill extends StatelessWidget {
-  const _ActivityFilterPill({
+class _ActiveFilterChip extends StatelessWidget {
+  const _ActiveFilterChip({
     required this.label,
-    required this.isSelected,
-    required this.onTap,
+    required this.onRemove,
   });
 
   final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+      decoration: BoxDecoration(
+        color: AppColors.charcoalDark,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onRemove,
+            child: const Icon(
+              Icons.close_rounded,
+              size: 14,
+              color: AppColors.goldenYellow,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom sheet "Filter Aktivitas" bergaya modern (Tipe, Kategori, Tanggal,
+/// Metode Pembayaran) dengan tombol aksi HAPUS & TERAPKAN di bagian bawah.
+class _ActivityFilterSheet extends StatefulWidget {
+  const _ActivityFilterSheet();
+
+  @override
+  State<_ActivityFilterSheet> createState() => _ActivityFilterSheetState();
+}
+
+class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
+  TransactionType? _type;
+  late Set<String> _categoryIds;
+  late Set<String> _paymentMethods;
+  late ActivityDatePreset _datePreset;
+  DateTime? _customStart;
+  DateTime? _customEnd;
+  bool _showAllCategories = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final provider = context.read<FinanceProvider>();
+    _type = provider.selectedTypeFilter;
+    _categoryIds = Set<String>.from(provider.selectedCategoryIds);
+    _paymentMethods = Set<String>.from(provider.selectedPaymentMethods);
+    _datePreset = provider.activityDatePreset;
+    _customStart = provider.customStartDate;
+    _customEnd = provider.customEndDate;
+  }
+
+  bool get _hasAnyDraftFilter =>
+      _type != null ||
+      _categoryIds.isNotEmpty ||
+      _paymentMethods.isNotEmpty ||
+      _datePreset != ActivityDatePreset.selectedMonth;
+
+  void _resetDraft() {
+    setState(() {
+      _type = null;
+      _categoryIds.clear();
+      _paymentMethods.clear();
+      _datePreset = ActivityDatePreset.selectedMonth;
+      _customStart = null;
+      _customEnd = null;
+    });
+  }
+
+  Future<void> _pickCustomDateRange() async {
+    final now = DateTime.now();
+    final initialStart = _customStart ?? now.subtract(const Duration(days: 6));
+    final initialEnd = _customEnd ?? now;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5, 1, 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: DateTimeRange(
+        start: initialStart.isAfter(initialEnd) ? initialEnd : initialStart,
+        end: initialEnd,
+      ),
+      helpText: 'Pilih Rentang Tanggal',
+      saveText: 'Pilih',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _datePreset = ActivityDatePreset.customRange;
+        _customStart = picked.start;
+        _customEnd = picked.end;
+      });
+    }
+  }
+
+  Future<void> _apply() async {
+    final provider = context.read<FinanceProvider>();
+    Navigator.of(context).pop();
+    await provider.applyActivityFilters(
+      typeFilter: _type,
+      categoryIds: _categoryIds,
+      paymentMethods: _paymentMethods,
+      datePreset: _datePreset,
+      customStartDate: _customStart,
+      customEndDate: _customEnd,
+    );
+  }
+
+  IconData _paymentIcon(String method) {
+    final lower = method.toLowerCase();
+    if (lower.contains('qris') || lower.contains('wallet')) {
+      return Icons.qr_code_2_rounded;
+    }
+    if (lower.contains('transfer')) {
+      return Icons.account_balance_outlined;
+    }
+    return Icons.payments_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
+    final provider = context.watch<FinanceProvider>();
+
+    final List<CategoryModel> availableCategories =
+        provider.activeCategories(type: _type);
+    final visibleCategories = _showAllCategories
+        ? availableCategories
+        : availableCategories.take(6).toList(growable: false);
+    final hasHiddenCategories = availableCategories.length > 6;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header Sheet: Judul di tengah + tombol tutup X di kanan
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+            child: Row(
+              children: [
+                const SizedBox(width: 40),
+                Expanded(
+                  child: Text(
+                    'Filter Aktivitas',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+          ),
+
+          // Isi Filter yang bisa di-scroll
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Tipe Transaksi
+                  Text(
+                    'Tipe',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _SheetOptionPill(
+                        label: 'Pengeluaran',
+                        isSelected: _type == TransactionType.expense,
+                        onTap: () => setState(() {
+                          _type = _type == TransactionType.expense
+                              ? null
+                              : TransactionType.expense;
+                          _categoryIds = _categoryIds.where((id) {
+                            final c = provider.categoryById(id);
+                            return _type == null || c == null || c.type == _type;
+                          }).toSet();
+                        }),
+                      ),
+                      _SheetOptionPill(
+                        label: 'Pemasukan',
+                        isSelected: _type == TransactionType.income,
+                        onTap: () => setState(() {
+                          _type = _type == TransactionType.income
+                              ? null
+                              : TransactionType.income;
+                          _categoryIds = _categoryIds.where((id) {
+                            final c = provider.categoryById(id);
+                            return _type == null || c == null || c.type == _type;
+                          }).toSet();
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+
+                  // 2. Kategori + toggle Lihat semua
+                  Text(
+                    'Kategori',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: visibleCategories.map((cat) {
+                      final selected = _categoryIds.contains(cat.id);
+                      return _SheetOptionPill(
+                        label: cat.name,
+                        isSelected: selected,
+                        onTap: () => setState(() {
+                          if (selected) {
+                            _categoryIds.remove(cat.id);
+                          } else {
+                            _categoryIds.add(cat.id);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  if (hasHiddenCategories) ...[
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(
+                        () => _showAllCategories = !_showAllCategories,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _showAllCategories
+                                  ? 'Tampilkan lebih sedikit'
+                                  : 'Lihat semua',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? AppColors.goldenYellow
+                                    : AppColors.goldenYellowDeep,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              _showAllCategories
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: isDark
+                                  ? AppColors.goldenYellow
+                                  : AppColors.goldenYellowDeep,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+
+                  // 3. Tanggal + Pilih tanggal kustom
+                  Text(
+                    'Tanggal',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _SheetOptionPill(
+                        label: 'Seminggu ini',
+                        isSelected:
+                            _datePreset == ActivityDatePreset.thisWeek,
+                        onTap: () => setState(() {
+                          _datePreset =
+                              _datePreset == ActivityDatePreset.thisWeek
+                                  ? ActivityDatePreset.selectedMonth
+                                  : ActivityDatePreset.thisWeek;
+                        }),
+                      ),
+                      _SheetOptionPill(
+                        label: '1 bulan lalu',
+                        isSelected:
+                            _datePreset == ActivityDatePreset.lastMonth,
+                        onTap: () => setState(() {
+                          _datePreset =
+                              _datePreset == ActivityDatePreset.lastMonth
+                                  ? ActivityDatePreset.selectedMonth
+                                  : ActivityDatePreset.lastMonth;
+                        }),
+                      ),
+                      _SheetOptionPill(
+                        label: '3 bulan lalu',
+                        isSelected:
+                            _datePreset == ActivityDatePreset.last3Months,
+                        onTap: () => setState(() {
+                          _datePreset =
+                              _datePreset == ActivityDatePreset.last3Months
+                                  ? ActivityDatePreset.selectedMonth
+                                  : ActivityDatePreset.last3Months;
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: _pickCustomDateRange,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _datePreset == ActivityDatePreset.customRange &&
+                                    _customStart != null &&
+                                    _customEnd != null
+                                ? '${Formatters.shortDateId(_customStart!)} - ${Formatters.shortDateId(_customEnd!)}'
+                                : 'Pilih tanggal',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? AppColors.goldenYellow
+                                  : AppColors.goldenYellowDeep,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            size: 18,
+                            color: isDark
+                                ? AppColors.goldenYellow
+                                : AppColors.goldenYellowDeep,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // 4. Metode Pembayaran (dengan ikon seperti referensi)
+                  Text(
+                    'Metode Pembayaran',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: PaymentMethods.all.map((method) {
+                      final selected = _paymentMethods.contains(method);
+                      return _SheetOptionPill(
+                        label: method,
+                        icon: _paymentIcon(method),
+                        isSelected: selected,
+                        onTap: () => setState(() {
+                          if (selected) {
+                            _paymentMethods.remove(method);
+                          } else {
+                            _paymentMethods.add(method);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Tombol Bawah Tetap: HAPUS & TERAPKAN
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLowest,
+              border: Border(
+                top: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+                ),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _hasAnyDraftFilter ? _resetDraft : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'HAPUS',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _apply,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'TERAPKAN',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetOptionPill extends StatelessWidget {
+  const _SheetOptionPill({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final IconData? icon;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+
+    final bgColor = isSelected
+        ? (isDark ? AppColors.goldenYellow : AppColors.charcoalDark)
+        : colorScheme.surfaceContainerLowest;
+    final fgColor = isSelected
+        ? (isDark ? AppColors.charcoalDark : Colors.white)
+        : colorScheme.onSurface;
+    final borderColor = isSelected
+        ? (isDark ? AppColors.goldenYellow : AppColors.charcoalDark)
+        : colorScheme.outlineVariant;
+
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.charcoalDark
-              : colorScheme.surfaceContainerLowest,
+          color: bgColor,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color:
-                isSelected ? AppColors.charcoalDark : colorScheme.outlineVariant,
-          ),
+          border: Border.all(color: borderColor, width: isSelected ? 1.4 : 1),
         ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: isSelected ? Colors.white : colorScheme.onSurface,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected
+                    ? (isDark ? AppColors.charcoalDark : AppColors.goldenYellow)
+                    : AppColors.goldenYellowDeep,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: fgColor,
+              ),
+            ),
+          ],
         ),
       ),
     );

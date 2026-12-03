@@ -344,4 +344,94 @@ void main() {
       expect(find.text('Rp 30.000'), findsNWidgets(2));
     },
   );
+
+  testWidgets(
+    'Beranda membatasi maksimal 3 transaksi dan Filter Aktivitas menyaring tipe serta metode bayar',
+    (WidgetTester tester) async {
+      final repo = LocalFinanceRepository();
+      final today = DateTime.now();
+
+      for (var i = 1; i <= 4; i++) {
+        await repo.saveTransaction(
+          TransactionModel(
+            id: '',
+            categoryId: DefaultCategories.expFoodId,
+            type: TransactionType.expense,
+            amount: i * 10000,
+            note: 'Jajan ke-$i',
+            paymentMethod: 'Tunai',
+            date: today,
+          ),
+        );
+      }
+      await repo.saveTransaction(
+        TransactionModel(
+          id: '',
+          categoryId: DefaultCategories.incSalaryId,
+          type: TransactionType.income,
+          amount: 150000,
+          note: 'Transfer uang saku',
+          paymentMethod: 'Transfer',
+          date: today,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MainApp(
+          repository: repo,
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Beranda dibatasi maksimal 3 transaksi & muncul tombol Lihat +2 transaksi lainnya
+      final moreLink = find.text('Lihat +2 transaksi lainnya');
+      await tester.scrollUntilVisible(
+        moreLink,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(moreLink, findsOneWidget);
+
+      // Ketuk link -> masuk ke tab Aktivitas dengan seluruh 5 transaksi
+      await tester.tap(moreLink);
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer uang saku'), findsOneWidget);
+      expect(find.text('Jajan ke-1'), findsOneWidget);
+
+      // Buka bottom sheet Filter Aktivitas lewat tombol tune di kotak cari
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Filter Aktivitas'), findsOneWidget);
+      expect(find.text('Metode Pembayaran'), findsOneWidget);
+
+      // Pilih Pemasukan + Transfer lalu ketuk TERAPKAN
+      await tester.tap(find.text('Pemasukan'));
+      await tester.pumpAndSettle();
+
+      final transferPill = find.text('Transfer');
+      await tester.ensureVisible(transferPill);
+      await tester.tap(transferPill);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('TERAPKAN'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transfer uang saku'), findsOneWidget);
+      expect(find.text('Jajan ke-1'), findsNothing);
+
+      // Buka lagi, ketuk HAPUS lalu TERAPKAN -> semua transaksi tampil kembali
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HAPUS'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('TERAPKAN'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transfer uang saku'), findsOneWidget);
+      expect(find.text('Jajan ke-1'), findsOneWidget);
+    },
+  );
 }

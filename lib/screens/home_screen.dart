@@ -92,10 +92,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final todayTxs = provider.monthTransactions
         .where((t) => Formatters.dateOnly(t.date) == todayKey)
         .toList(growable: false);
-    final previewTxs = todayTxs.isNotEmpty
-        ? todayTxs.take(4).toList(growable: false)
-        : provider.monthTransactions.take(4).toList(growable: false);
     final isShowingToday = todayTxs.isNotEmpty;
+    final previewSource =
+        isShowingToday ? todayTxs : provider.monthTransactions;
+    const maxPreviewItems = 3;
+    final previewTxs =
+        previewSource.take(maxPreviewItems).toList(growable: false);
+    final moreTransactionsCount =
+        provider.monthTransactions.length - previewTxs.length;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -447,6 +451,45 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: colorScheme.outlineVariant
                                       .withValues(alpha: 0.45),
                                 ),
+                            ],
+                            if (moreTransactionsCount > 0) ...[
+                              Divider(
+                                height: 1,
+                                color: colorScheme.outlineVariant
+                                    .withValues(alpha: 0.55),
+                              ),
+                              InkWell(
+                                onTap: widget.onOpenActivity,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        'Lihat +$moreTransactionsCount transaksi lainnya',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isDark
+                                              ? AppColors.goldenYellow
+                                              : AppColors.charcoalDark,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: isDark
+                                            ? AppColors.goldenYellow
+                                            : AppColors.charcoalDark,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ],
                         ),

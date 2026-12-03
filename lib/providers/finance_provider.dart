@@ -12,6 +12,22 @@ import '../models/user_profile.dart';
 import '../models/user_settings_model.dart';
 import '../repositories/finance_repository.dart';
 
+enum ActivityDatePreset {
+  selectedMonth,
+  thisWeek,
+  lastMonth,
+  last3Months,
+  customRange;
+
+  String get label => switch (this) {
+        ActivityDatePreset.selectedMonth => 'Bulan Ini',
+        ActivityDatePreset.thisWeek => 'Seminggu ini',
+        ActivityDatePreset.lastMonth => '1 bulan lalu',
+        ActivityDatePreset.last3Months => '3 bulan lalu',
+        ActivityDatePreset.customRange => 'Rentang tanggal',
+      };
+}
+
 class DailyTransactionGroup {
   const DailyTransactionGroup({
     required this.date,
@@ -75,8 +91,15 @@ class FinanceProvider extends ChangeNotifier {
   int _monthRequestSeq = 0;
 
   String _searchQuery = '';
-  String? _selectedCategoryId;
+  Set<String> _selectedCategoryIds = {};
+  Set<String> _selectedPaymentMethods = {};
   TransactionType? _selectedTypeFilter;
+  ActivityDatePreset _activityDatePreset = ActivityDatePreset.selectedMonth;
+  DateTime? _customStartDate;
+  DateTime? _customEndDate;
+  List<TransactionModel>? _rangeTransactions;
+  bool _isLoadingActivityFilter = false;
+  int _rangeRequestSeq = 0;
 
   UserProfile _profile = const UserProfile(
     name: 'Pengguna PayoCatet',
@@ -97,8 +120,45 @@ class FinanceProvider extends ChangeNotifier {
   UserSettingsModel get settings => _settings;
   int get monthlyBudget => _settings.monthlyBudget;
   String get searchQuery => _searchQuery;
-  String? get selectedCategoryId => _selectedCategoryId;
+  String? get selectedCategoryId =>
+      _selectedCategoryIds.isEmpty ? null : _selectedCategoryIds.first;
+  Set<String> get selectedCategoryIds => Set.unmodifiable(_selectedCategoryIds);
+  Set<String> get selectedPaymentMethods =>
+      Set.unmodifiable(_selectedPaymentMethods);
   TransactionType? get selectedTypeFilter => _selectedTypeFilter;
+  ActivityDatePreset get activityDatePreset => _activityDatePreset;
+  DateTime? get customStartDate => _customStartDate;
+  DateTime? get customEndDate => _customEndDate;
+  bool get isLoadingActivityFilter => _isLoadingActivityFilter;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (_selectedTypeFilter != null) count++;
+    if (_selectedCategoryIds.isNotEmpty) count++;
+    if (_selectedPaymentMethods.isNotEmpty) count++;
+    if (_activityDatePreset != ActivityDatePreset.selectedMonth) count++;
+    return count;
+  }
+
+  bool get hasActivityFilters =>
+      activeFilterCount > 0 || _searchQuery.trim().isNotEmpty;
+
+  String get activityPeriodLabel {
+    final now = DateTime.now();
+    return switch (_activityDatePreset) {
+      ActivityDatePreset.selectedMonth =>
+        (_selectedMonth.year == now.year && _selectedMonth.month == now.month)
+            ? 'Bulan Ini'
+            : Formatters.monthYearId(_selectedMonth),
+      ActivityDatePreset.thisWeek => 'Seminggu Ini',
+      ActivityDatePreset.lastMonth => '1 Bulan Terakhir',
+      ActivityDatePreset.last3Months => '3 Bulan Terakhir',
+      ActivityDatePreset.customRange =>
+        (_customStartDate != null && _customEndDate != null)
+            ? '${Formatters.shortDateId(_customStartDate!)} - ${Formatters.shortDateId(_customEndDate!)}'
+            : 'Rentang Tanggal',
+    };
+  }
 
   List<CategoryModel> get allCategories => List.unmodifiable(_categories);
   List<TransactionModel> get monthTransactions =>
@@ -265,12 +325,20 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   List<TransactionModel> get filteredTransactions {
+    final source = _activityDatePreset == ActivityDatePreset.selectedMonth
+        ? _monthTransactions
+        : (_rangeTransactions ?? const <TransactionModel>[]);
     final q = _searchQuery.trim().toLowerCase();
-    return _monthTransactions.where((t) {
+    return source.where((t) {
       if (_selectedTypeFilter != null && t.type != _selectedTypeFilter) {
         return false;
       }
-      if (_selectedCategoryId != null && t.categoryId != _selectedCategoryId) {
+      if (_selectedCategoryIds.isNotEmpty &&
+          !_selectedCategoryIds.contains(t.categoryId)) {
+        return false;
+      }
+      if (_selectedPaymentMethods.isNotEmpty &&
+          !_selectedPaymentMethods.contains(t.paymentMethod)) {
         return false;
       }
       if (q.isNotEmpty) {
@@ -282,6 +350,14 @@ class FinanceProvider extends ChangeNotifier {
       }
       return true;
     }).toList(growable: false);
+  }
+
+  int get filteredNetAmount {
+    var net = 0;
+    for (final tx in filteredTransactions) {
+      net += tx.isIncome ? tx.amount : -tx.amount;
+    }
+    return net;
   }
 
   List<DailyTransactionGroup> get groupedTransactions {
@@ -473,8 +549,53 @@ class FinanceProvider extends ChangeNotifier {
     _recurringTransactions = results[2] as List<RecurringTransaction>;
     _settings = results[3] as UserSettingsModel;
     _savingsGoals = _sortSavingsGoals(results[4] as List<SavingsGoalModel>);
+    if (_activityDatePreset != ActivityDatePreset.selectedMonth) {
+      final range = _resolveDateRange(
+        _activityDatePreset,
+        customStart: _customStartDate,
+        customEnd: _customEndDate,
+      );
+      if (range != null) {
+        _rangeTransactions = await _repository.fetchTransactionsByDateRange(
+          range.$1,
+          range.$2,
+        );
+        _cachedGroups = null;
+      }
+    }
     _lastSyncedAt = DateTime.now();
     notifyListeners();
+  }
+
+  (DateTime, DateTime)? _resolveDateRange(
+    ActivityDatePreset preset, {
+    DateTime? customStart,
+    DateTime? customEnd,
+    DateTime? referenceNow,
+  }) {
+    final today = Formatters.stripTime(referenceNow ?? DateTime.now());
+    return switch (preset) {
+      ActivityDatePreset.selectedMonth => null,
+      ActivityDatePreset.thisWeek => (
+          today.subtract(const Duration(days: 6)),
+          today,
+        ),
+      ActivityDatePreset.lastMonth => (
+          today.subtract(const Duration(days: 29)),
+          today,
+        ),
+      ActivityDatePreset.last3Months => (
+          today.subtract(const Duration(days: 89)),
+          today,
+        ),
+      ActivityDatePreset.customRange =>
+        (customStart != null && customEnd != null)
+            ? (
+                Formatters.stripTime(customStart),
+                Formatters.stripTime(customEnd),
+              )
+            : null,
+    };
   }
 
   // Month Navigation & Filters
@@ -484,6 +605,11 @@ class FinanceProvider extends ChangeNotifier {
       _selectedMonth.month + deltaMonths,
       1,
     );
+    _activityDatePreset = ActivityDatePreset.selectedMonth;
+    _customStartDate = null;
+    _customEndDate = null;
+    _rangeTransactions = null;
+    _cachedGroups = null;
     _errorMessage = null;
 
     final targetYear = _selectedMonth.year;
@@ -521,29 +647,136 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   void setCategoryFilter(String? categoryId) {
-    _selectedCategoryId = _selectedCategoryId == categoryId ? null : categoryId;
+    if (categoryId == null) {
+      _selectedCategoryIds = {};
+    } else if (_selectedCategoryIds.contains(categoryId)) {
+      _selectedCategoryIds = {..._selectedCategoryIds}..remove(categoryId);
+    } else {
+      _selectedCategoryIds = {..._selectedCategoryIds, categoryId};
+    }
     _cachedGroups = null;
     notifyListeners();
   }
 
   void setTypeFilter(TransactionType? type) {
     _selectedTypeFilter = _selectedTypeFilter == type ? null : type;
-    if (_selectedCategoryId != null && _selectedTypeFilter != null) {
-      final cat = categoryById(_selectedCategoryId!);
-      if (cat != null && cat.type != _selectedTypeFilter) {
-        _selectedCategoryId = null;
-      }
+    if (_selectedTypeFilter != null && _selectedCategoryIds.isNotEmpty) {
+      _selectedCategoryIds = _selectedCategoryIds.where((id) {
+        final cat = categoryById(id);
+        return cat == null || cat.type == _selectedTypeFilter;
+      }).toSet();
     }
     _cachedGroups = null;
     notifyListeners();
   }
 
-  void clearFilters() {
-    _searchQuery = '';
-    _selectedCategoryId = null;
-    _selectedTypeFilter = null;
+  void togglePaymentMethodFilter(String method) {
+    if (_selectedPaymentMethods.contains(method)) {
+      _selectedPaymentMethods = {..._selectedPaymentMethods}..remove(method);
+    } else {
+      _selectedPaymentMethods = {..._selectedPaymentMethods, method};
+    }
     _cachedGroups = null;
     notifyListeners();
+  }
+
+  Future<void> applyActivityFilters({
+    TransactionType? typeFilter,
+    Set<String> categoryIds = const {},
+    Set<String> paymentMethods = const {},
+    ActivityDatePreset datePreset = ActivityDatePreset.selectedMonth,
+    DateTime? customStartDate,
+    DateTime? customEndDate,
+  }) async {
+    _selectedTypeFilter = typeFilter;
+    _selectedCategoryIds = Set<String>.from(categoryIds);
+    _selectedPaymentMethods = Set<String>.from(paymentMethods);
+    _activityDatePreset = datePreset;
+    _customStartDate =
+        datePreset == ActivityDatePreset.customRange ? customStartDate : null;
+    _customEndDate =
+        datePreset == ActivityDatePreset.customRange ? customEndDate : null;
+    _cachedGroups = null;
+
+    final range = _resolveDateRange(
+      datePreset,
+      customStart: _customStartDate,
+      customEnd: _customEndDate,
+    );
+
+    if (range == null) {
+      _rangeTransactions = null;
+      _isLoadingActivityFilter = false;
+      notifyListeners();
+      return;
+    }
+
+    final reqSeq = ++_rangeRequestSeq;
+    _isLoadingActivityFilter = true;
+    notifyListeners();
+
+    try {
+      final fetched = await _repository.fetchTransactionsByDateRange(
+        range.$1,
+        range.$2,
+      );
+      if (reqSeq != _rangeRequestSeq) return;
+      _rangeTransactions = _sortTransactions(fetched);
+      _cachedGroups = null;
+    } catch (e) {
+      if (reqSeq != _rangeRequestSeq) return;
+      _errorMessage = 'Gagal menerapkan filter tanggal: $e';
+    } finally {
+      if (reqSeq == _rangeRequestSeq) {
+        _isLoadingActivityFilter = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void clearFilters({bool clearSearch = true}) {
+    if (clearSearch) {
+      _searchQuery = '';
+    }
+    _selectedCategoryIds = {};
+    _selectedPaymentMethods = {};
+    _selectedTypeFilter = null;
+    _activityDatePreset = ActivityDatePreset.selectedMonth;
+    _customStartDate = null;
+    _customEndDate = null;
+    _rangeTransactions = null;
+    _isLoadingActivityFilter = false;
+    _cachedGroups = null;
+    notifyListeners();
+  }
+
+  void _syncRangeTransactionOnUpsert(TransactionModel saved) {
+    if (_activityDatePreset == ActivityDatePreset.selectedMonth ||
+        _rangeTransactions == null) {
+      return;
+    }
+    final range = _resolveDateRange(
+      _activityDatePreset,
+      customStart: _customStartDate,
+      customEnd: _customEndDate,
+    );
+    if (range == null) return;
+    final d = Formatters.stripTime(saved.date);
+    final inRange = !d.isBefore(range.$1) && !d.isAfter(range.$2);
+    final list = List<TransactionModel>.from(_rangeTransactions!);
+    final idx = list.indexWhere((t) => t.id == saved.id);
+    if (inRange) {
+      if (idx >= 0) {
+        list[idx] = saved;
+      } else {
+        list.add(saved);
+      }
+      _rangeTransactions = _sortTransactions(list);
+    } else if (idx >= 0) {
+      list.removeAt(idx);
+      _rangeTransactions = list;
+    }
+    _cachedGroups = null;
   }
 
   // Transactions CRUD
@@ -563,20 +796,31 @@ class FinanceProvider extends ChangeNotifier {
       // Langsung perbarui cache lokal dari respons server (hemat 1 round-trip)
       _upsertTransactionInLocalCache(saved);
     }
+    _syncRangeTransactionOnUpsert(saved);
     notifyListeners();
   }
 
   Future<void> deleteTransaction(String transactionId) async {
     final previous = List<TransactionModel>.from(_monthTransactions);
+    final previousRange = _rangeTransactions != null
+        ? List<TransactionModel>.from(_rangeTransactions!)
+        : null;
     _rebuildMonthCache(
       _monthTransactions.where((t) => t.id != transactionId).toList(),
     );
+    if (_rangeTransactions != null) {
+      _rangeTransactions =
+          _rangeTransactions!.where((t) => t.id != transactionId).toList();
+      _cachedGroups = null;
+    }
     notifyListeners();
 
     try {
       await _repository.deleteTransaction(transactionId);
     } catch (_) {
       _rebuildMonthCache(previous);
+      _rangeTransactions = previousRange;
+      _cachedGroups = null;
       notifyListeners();
       rethrow;
     }
@@ -601,8 +845,8 @@ class FinanceProvider extends ChangeNotifier {
     String categoryId,
   ) async {
     final outcome = await _repository.deleteOrArchiveCategory(categoryId);
-    if (_selectedCategoryId == categoryId) {
-      _selectedCategoryId = null;
+    if (_selectedCategoryIds.contains(categoryId)) {
+      _selectedCategoryIds = {..._selectedCategoryIds}..remove(categoryId);
     }
     final updated = List<CategoryModel>.from(_categories);
     if (outcome == CategoryDeleteOutcome.archived) {
@@ -894,8 +1138,14 @@ class FinanceProvider extends ChangeNotifier {
     _savingsGoals = const [];
     _settings = const UserSettingsModel(monthlyBudget: 0);
     _searchQuery = '';
-    _selectedCategoryId = null;
+    _selectedCategoryIds = {};
+    _selectedPaymentMethods = {};
     _selectedTypeFilter = null;
+    _activityDatePreset = ActivityDatePreset.selectedMonth;
+    _customStartDate = null;
+    _customEndDate = null;
+    _rangeTransactions = null;
+    _isLoadingActivityFilter = false;
     _errorMessage = null;
     notifyListeners();
   }

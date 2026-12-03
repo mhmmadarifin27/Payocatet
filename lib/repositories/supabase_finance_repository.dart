@@ -186,17 +186,27 @@ class SupabaseFinanceRepository implements FinanceRepository {
   Future<List<TransactionModel>> fetchTransactionsForMonth(
     int year,
     int month,
-  ) async {
-    final startDate = Formatters.dateOnly(DateTime(year, month, 1));
+  ) {
+    final start = DateTime(year, month, 1);
     final lastDay = RecurringDateHelper.daysInMonth(year, month);
-    final endDate = Formatters.dateOnly(DateTime(year, month, lastDay));
+    final end = DateTime(year, month, lastDay);
+    return fetchTransactionsByDateRange(start, end);
+  }
+
+  @override
+  Future<List<TransactionModel>> fetchTransactionsByDateRange(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final startStr = Formatters.dateOnly(startDate);
+    final endStr = Formatters.dateOnly(endDate);
 
     final rows = await _client
         .from('transactions')
         .select()
         .eq('user_id', _userId)
-        .gte('date', startDate)
-        .lte('date', endDate)
+        .gte('date', startStr)
+        .lte('date', endStr)
         .order('date', ascending: false)
         .order('created_at', ascending: false);
 

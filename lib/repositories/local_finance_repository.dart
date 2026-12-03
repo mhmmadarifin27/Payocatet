@@ -80,10 +80,24 @@ class LocalFinanceRepository implements FinanceRepository {
   Future<List<TransactionModel>> fetchTransactionsForMonth(
     int year,
     int month,
+  ) {
+    final start = DateTime(year, month, 1);
+    final lastDay = RecurringDateHelper.daysInMonth(year, month);
+    final end = DateTime(year, month, lastDay);
+    return fetchTransactionsByDateRange(start, end);
+  }
+
+  @override
+  Future<List<TransactionModel>> fetchTransactionsByDateRange(
+    DateTime startDate,
+    DateTime endDate,
   ) async {
-    final items = _transactions
-        .where((t) => t.date.year == year && t.date.month == month)
-        .toList()
+    final start = Formatters.stripTime(startDate);
+    final end = Formatters.stripTime(endDate);
+    final items = _transactions.where((t) {
+      final d = Formatters.stripTime(t.date);
+      return !d.isBefore(start) && !d.isAfter(end);
+    }).toList()
       ..sort((a, b) {
         final dateCmp = b.date.compareTo(a.date);
         if (dateCmp != 0) return dateCmp;

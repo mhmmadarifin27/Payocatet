@@ -17,6 +17,10 @@ abstract class FinanceRepository {
   Future<CategoryModel> restoreCategory(String categoryId);
 
   Future<List<TransactionModel>> fetchTransactionsForMonth(int year, int month);
+  Future<List<TransactionModel>> fetchTransactionsByDateRange(
+    DateTime startDate,
+    DateTime endDate,
+  );
   Future<TransactionModel> saveTransaction(TransactionModel transaction);
   Future<void> deleteTransaction(String transactionId);
 
