@@ -27,7 +27,8 @@ void main() {
     expect(find.text('Catat'), findsOneWidget);
     expect(find.text('Rutin'), findsOneWidget);
     expect(find.text('Kategori'), findsOneWidget);
-    expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('Tabungan'), findsOneWidget);
+    expect(find.text('Budget'), findsNothing);
     expect(find.text('CATAT'), findsOneWidget);
 
     // Kotak kategori mengambang berisi 8 tombol (7 kategori + Lihat Semua)
@@ -123,7 +124,8 @@ void main() {
     // Pindah ke Saya (Pengaturan)
     await tester.tap(find.text('Saya'));
     await tester.pumpAndSettle();
-    expect(find.text('Budget Bulanan'), findsOneWidget);
+    expect(find.text('Target Tabungan'), findsOneWidget);
+    expect(find.text('Budget Bulanan'), findsNothing);
     expect(find.text('Kelola Kategori'), findsOneWidget);
     expect(find.text('Transaksi Rutin'), findsOneWidget);
 
@@ -147,45 +149,37 @@ void main() {
     expect(find.text('Tema gelap aktif'), findsOneWidget);
   });
 
-  testWidgets('Dialog atur budget aman saat klik Batal maupun Simpan tanpa error', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MainApp(
-        repository: LocalFinanceRepository(),
-        useCloudAuth: false,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Aksi cepat Tabungan di Beranda & tombol tambah kategori FAB kuning berfungsi',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Buka dari aksi cepat Budget di Beranda lalu klik Batal
-    await tester.tap(find.text('Budget'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+      // Buka halaman Tabungan dari tombol cepat di header Beranda
+      await tester.tap(find.text('Tabungan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Total Tabungan Terkumpul'), findsOneWidget);
 
-    await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-    // Buka lagi dan simpan nominal baru
-    await tester.tap(find.text('Budget'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '3000000');
-    await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+      // Buka Kelola Kategori dan ketuk FAB kuning di bawah kanan
+      await tester.tap(find.text('Kategori'));
+      await tester.pumpAndSettle();
+      final fab = find.byType(FloatingActionButton);
+      expect(fab, findsOneWidget);
 
-    // Buka dari tab Saya lalu klik Batal
-    await tester.tap(find.text('Saya'));
-    await tester.pumpAndSettle();
-    expect(find.text('Rp 3.000.000'), findsOneWidget);
-
-    await tester.tap(find.text('Budget Bulanan'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-  });
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+      expect(find.text('Tambah Kategori'), findsNWidgets(2));
+    },
+  );
 
   testWidgets('AuthScreen bersih tanpa tombol Google dan mendukung toggle Daftar', (
     WidgetTester tester,

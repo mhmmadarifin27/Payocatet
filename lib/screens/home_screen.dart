@@ -9,7 +9,6 @@ import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
-import '../widgets/budget_dialog.dart';
 import '../widgets/category_icon_badge.dart';
 import '../widgets/payocatet_brand.dart';
 import '../widgets/transaction_form_sheet.dart';
@@ -32,33 +31,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _hideAmounts = false;
-
-  Future<void> _openBudgetDialog(
-    BuildContext context,
-    FinanceProvider provider,
-  ) async {
-    final result = await showBudgetDialog(
-      context,
-      initialBudget: provider.monthlyBudget,
-    );
-    if (result != null && context.mounted) {
-      await provider.updateMonthlyBudget(result);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                result > 0
-                    ? 'Budget bulanan diatur ke ${Formatters.rupiah(result)}'
-                    : 'Batas budget bulanan dinonaktifkan',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
-    }
-  }
 
   Future<void> _handleDeleteWithUndo(
     BuildContext context,
@@ -240,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          // 4 Aksi Cepat: Catat, Rutin, Kategori, Budget
+                          // 4 Aksi Cepat: Catat, Rutin, Kategori, Tabungan
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -268,10 +240,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               _QuickActionButton(
-                                icon: Icons.account_balance_wallet_outlined,
-                                label: 'Budget',
-                                onTap: () =>
-                                    _openBudgetDialog(context, provider),
+                                icon: Icons.savings_outlined,
+                                label: 'Tabungan',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const SavingsScreen(),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -468,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    // Kartu Ringkasan Tabungan Saya (Celengan Target)
+                    // Kartu Ringkasan Tabungan Saya (Celengan Target) berlatar Kuning Emas
                     _SavingsSummaryCard(
                       goals: provider.savingsGoals,
                       totalSaved: provider.totalSavingsAmount,
@@ -483,14 +458,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         goal: goal,
                         initialType: SavingsEntryType.deposit,
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Kartu Sisa Budget Gelap Charcoal (#18181B) sesuai Layar 2 PDF
-                    _DarkBudgetCard(
-                      totalExpense: provider.totalExpenseMonth,
-                      monthlyBudget: provider.monthlyBudget,
-                      hideAmounts: _hideAmounts,
-                      onTap: () => _openBudgetDialog(context, provider),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -687,7 +654,6 @@ class _SavingsSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final colorScheme = theme.colorScheme;
     final featuredGoal = goals.isEmpty
         ? null
         : goals.firstWhere(
@@ -697,282 +663,171 @@ class _SavingsSummaryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest,
+        color: AppColors.goldenYellow,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.72),
-        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: AppColors.goldenYellow.withValues(alpha: isDark ? 0.24 : 0.34),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpenSavings,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const CategoryIconBadge(
-                    iconKey: 'savings',
-                    color: AppColors.income,
-                    size: 46,
-                    isCircular: false,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tabungan Saya',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onOpenSavings,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const CategoryIconBadge(
+                      iconKey: 'savings',
+                      color: AppColors.income,
+                      size: 46,
+                      isCircular: false,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Tabungan Saya',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.charcoalDark,
+                            ),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            goals.isEmpty
+                                ? 'Sisihkan sisa uang harian ke target impian'
+                                : (hideAmounts
+                                    ? 'Rp ••••••• • ${goals.length} target'
+                                    : '${Formatters.rupiah(totalSaved)} • ${goals.length} target'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.charcoalDark
+                                  .withValues(alpha: goals.isEmpty ? 0.78 : 0.9),
+                              fontWeight: goals.isEmpty
+                                  ? FontWeight.w600
+                                  : FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoalDark,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        goals.isEmpty ? 'Mulai' : 'Kelola',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldenYellow,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          goals.isEmpty
-                              ? 'Sisihkan sisa uang harian ke target impian'
-                              : (hideAmounts
-                                  ? 'Rp ••••••• • ${goals.length} target'
-                                  : '${Formatters.rupiah(totalSaved)} • ${goals.length} target'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: goals.isEmpty
-                                ? colorScheme.onSurfaceVariant
-                                : (isDark
-                                    ? AppColors.goldenYellow
-                                    : AppColors.charcoalDark),
-                            fontWeight: goals.isEmpty
-                                ? FontWeight.w500
-                                : FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                if (featuredGoal != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                featuredGoal.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.charcoalDark,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${featuredGoal.progressPercent}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: featuredGoal.isCompleted
+                                    ? AppColors.income
+                                    : AppColors.charcoalDark,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => onQuickDeposit(featuredGoal),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.charcoalDark,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  '+ Setor',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.goldenYellow,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: featuredGoal.progressRatio,
+                            minHeight: 6,
+                            backgroundColor:
+                                AppColors.charcoalDark.withValues(alpha: 0.12),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              featuredGoal.isCompleted
+                                  ? AppColors.income
+                                  : featuredGoal.color,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: goals.isEmpty
-                          ? AppColors.goldenYellow
-                          : (isDark
-                              ? AppColors.goldenYellow.withValues(alpha: 0.16)
-                              : AppColors.softCream),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      goals.isEmpty ? 'Mulai' : 'Kelola',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: goals.isEmpty
-                            ? AppColors.charcoalDark
-                            : (isDark
-                                ? AppColors.goldenYellow
-                                : AppColors.charcoalDark),
-                      ),
-                    ),
-                  ),
                 ],
-              ),
-              if (featuredGoal != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              featuredGoal.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${featuredGoal.progressPercent}%',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: featuredGoal.isCompleted
-                                  ? AppColors.income
-                                  : featuredGoal.color,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: () => onQuickDeposit(featuredGoal),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.goldenYellow,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Text(
-                                '+ Setor',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.charcoalDark,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: featuredGoal.progressRatio,
-                          minHeight: 6,
-                          backgroundColor: colorScheme.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            featuredGoal.isCompleted
-                                ? AppColors.income
-                                : featuredGoal.color,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DarkBudgetCard extends StatelessWidget {
-  const _DarkBudgetCard({
-    required this.totalExpense,
-    required this.monthlyBudget,
-    required this.hideAmounts,
-    required this.onTap,
-  });
-
-  final int totalExpense;
-  final int monthlyBudget;
-  final bool hideAmounts;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasBudget = monthlyBudget > 0;
-    final rawRatio = hasBudget ? totalExpense / monthlyBudget : 0.0;
-    final clampedRatio = rawRatio.clamp(0.0, 1.0);
-    final percentInt = (rawRatio * 100).round();
-    final remaining = monthlyBudget - totalExpense;
-    final barColor = AppColors.budgetProgressColor(rawRatio);
-
-    return Material(
-      color: AppColors.charcoalDark,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          child: Column(
-            children: [
-              Text(
-                'Sisa Budget Bulan Ini',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: Colors.white.withValues(alpha: 0.72),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                hasBudget
-                    ? (hideAmounts
-                        ? 'Rp •••••••'
-                        : Formatters.rupiah(remaining))
-                    : 'Atur Budget Bulanan',
-                style: TextStyle(
-                  fontSize: hasBudget ? 24 : 18,
-                  fontWeight: FontWeight.w900,
-                  color: remaining < 0 && hasBudget
-                      ? const Color(0xFFFCA5A5)
-                      : Colors.white,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: hasBudget ? clampedRatio : 0.0,
-                  minHeight: 8,
-                  backgroundColor: Colors.white.withValues(alpha: 0.16),
-                  valueColor: AlwaysStoppedAnimation<Color>(barColor),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text.rich(
-                hasBudget
-                    ? TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$percentInt% terpakai',
-                            style: TextStyle(
-                              color: barColor,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          TextSpan(
-                            text: hideAmounts
-                                ? ' dari batas bulanan'
-                                : ' dari ${Formatters.rupiah(monthlyBudget)}',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.75),
-                            ),
-                          ),
-                        ],
-                      )
-                    : TextSpan(
-                        text: 'Ketuk untuk menentukan batas pengeluaran bulanan',
-                        style: TextStyle(
-                          color: AppColors.goldenYellow.withValues(alpha: 0.9),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                style: const TextStyle(fontSize: 12.5),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       ),

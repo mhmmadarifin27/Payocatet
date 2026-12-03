@@ -7,7 +7,6 @@ import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
-import '../widgets/budget_dialog.dart';
 import 'categories_screen.dart';
 import 'edit_profile_screen.dart';
 import 'recurring_screen.dart';
@@ -42,33 +41,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             behavior: SnackBarBehavior.floating,
           ),
         );
-    }
-  }
-
-  Future<void> _openBudgetDialog(
-    BuildContext context,
-    FinanceProvider provider,
-  ) async {
-    final result = await showBudgetDialog(
-      context,
-      initialBudget: provider.monthlyBudget,
-    );
-    if (result != null && context.mounted) {
-      await provider.updateMonthlyBudget(result);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                result > 0
-                    ? 'Budget bulanan diatur ke ${Formatters.rupiah(result)}'
-                    : 'Batas budget dinonaktifkan',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
     }
   }
 
@@ -348,14 +320,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             builder: (_) => const SavingsScreen(),
                           ),
                         ),
-                      ),
-                      _rowDivider(colorScheme),
-                      _SettingsRow(
-                        title: 'Budget Bulanan',
-                        trailingValue: finance.monthlyBudget > 0
-                            ? Formatters.rupiah(finance.monthlyBudget)
-                            : 'Belum diatur',
-                        onTap: () => _openBudgetDialog(context, finance),
                       ),
                       _rowDivider(colorScheme),
                       _SettingsRow(

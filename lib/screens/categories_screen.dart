@@ -18,6 +18,7 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
   final _nameController = TextEditingController();
 
   TransactionType _selectedType = TransactionType.expense;
@@ -28,8 +29,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _nameController.dispose();
     super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _startNewCategory() {
@@ -42,6 +54,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           : 'payments';
       _colorHex = AppColors.categoryPaletteHex[2]; // Golden Yellow
     });
+    _scrollToTop();
   }
 
   void _startEditCategory(CategoryModel cat) {
@@ -53,6 +66,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _iconKey = cat.iconKey;
       _colorHex = cat.colorHex;
     });
+    _scrollToTop();
   }
 
   void _closeEditor() {
@@ -148,31 +162,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       appBar: AppBar(
         title: const Text('Kelola Kategori'),
         centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: _startNewCategory,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  color: AppColors.charcoalDark,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Tambah Kategori',
+        onPressed: _startNewCategory,
+        backgroundColor: AppColors.goldenYellow,
+        foregroundColor: AppColors.charcoalDark,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
+        controller: _scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
           // Toggle Pengeluaran / Pemasukan
           Container(
