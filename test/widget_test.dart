@@ -59,8 +59,9 @@ void main() {
     final noteField =
         find.widgetWithText(TextFormField, 'Catatan singkat (opsional)');
     await tester.enterText(noteField, 'Bonus proyek desain');
+    await tester.pump();
 
-    final submitBtn = find.text('Simpan Pemasukan');
+    final submitBtn = find.byKey(const ValueKey('calc_confirm_key'));
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
@@ -468,10 +469,35 @@ void main() {
       await tester.pump();
       expect(find.text('25.000'), findsOneWidget);
 
+      // Pindah ke kolom Catatan singkat -> keyboard berubah jadi QWERTY PayoCatet
+      await tester.tap(
+        find.widgetWithText(TextFormField, 'Catatan singkat (opsional)'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Spasi'), findsOneWidget);
+      expect(find.text('Rp 123'), findsOneWidget);
+
+      // Ketik "Kopi" langsung lewat tombol QWERTY bawaan (K kapital otomatis, lalu o-p-i kecil)
+      await tester.tap(find.text('K'));
+      await tester.pump();
+      await tester.tap(find.text('o'));
+      await tester.pump();
+      await tester.tap(find.text('p'));
+      await tester.pump();
+      await tester.tap(find.text('i'));
+      await tester.pump();
+      expect(find.text('Kopi'), findsOneWidget);
+
+      // Pindah kembali ke kalkulator lewat tombol Rp 123
+      await tester.tap(find.byKey(const ValueKey('switch_to_calc_key')));
+      await tester.pumpAndSettle();
+      expect(find.text('000'), findsOneWidget);
+
       // Ketuk ✓ untuk menyimpan transaksi
       await tester.tap(find.byKey(const ValueKey('calc_confirm_key')));
       await tester.pumpAndSettle();
       expect(find.text('Keluar Rp 25.000'), findsOneWidget);
+      expect(find.text('Kopi'), findsOneWidget);
 
       // 2. Uji pemilih emoji kategori di Kelola Kategori
       await tester.tap(find.text('Kategori'));

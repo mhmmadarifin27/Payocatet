@@ -10,6 +10,8 @@ import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import 'category_icon_badge.dart';
 
+enum _KeypadMode { amount, note }
+
 Future<void> showTransactionFormSheet(
   BuildContext context, {
   TransactionModel? initialTransaction,
@@ -52,6 +54,7 @@ class TransactionFormSheet extends StatefulWidget {
 class _TransactionFormSheetState extends State<TransactionFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _noteFocusNode = FocusNode();
+  final _amountFocusNode = FocusNode();
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
 
@@ -61,13 +64,37 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   String? _selectedCategoryId;
   bool _isSaving = false;
   bool _keypadExpanded = true;
-  bool _isNoteFocused = false;
+  _KeypadMode _keypadMode = _KeypadMode.amount;
+  bool _isShiftOn = true;
+  bool _isSymbolLayer = false;
   String? _amountError;
 
   // State kalkulator bawaan (mendukung +, -, ×, ÷)
   int? _leftOperand;
   String? _pendingOperator;
   String _currentDigits = '';
+
+  static const int _maxNoteLength = 60;
+
+  static const List<String> _qwertyRow1 = [
+    'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',
+  ];
+  static const List<String> _qwertyRow2 = [
+    'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l',
+  ];
+  static const List<String> _qwertyRow3 = [
+    'z', 'x', 'c', 'v', 'b', 'n', 'm',
+  ];
+
+  static const List<String> _symbolRow1 = [
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+  ];
+  static const List<String> _symbolRow2 = [
+    '-', '/', ':', ';', '(', ')', '&', '@', '+',
+  ];
+  static const List<String> _symbolRow3 = [
+    '.', ',', '?', '!', "'", '#', '%',
+  ];
 
   bool get _isEditing => widget.initialTransaction != null;
 
@@ -87,25 +114,37 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     }
     _amountController = TextEditingController(text: _formatCalculatorDisplay());
     _noteController = TextEditingController(text: tx?.note ?? '');
-    _noteFocusNode.addListener(_onNoteFocusChanged);
-  }
+    _isShiftOn = _noteController.text.isEmpty;
 
-  void _onNoteFocusChanged() {
-    if (!mounted) return;
-    setState(() {
-      _isNoteFocused = _noteFocusNode.hasFocus;
+    _noteFocusNode.addListener(() {
+      if (_noteFocusNode.hasFocus && mounted) {
+        setState(() {
+          _keypadMode = _KeypadMode.note;
+          _keypadExpanded = true;
+          _isShiftOn = _noteController.text.isEmpty;
+        });
+      }
+    });
+    _amountFocusNode.addListener(() {
+      if (_amountFocusNode.hasFocus && mounted) {
+        setState(() {
+          _keypadMode = _KeypadMode.amount;
+          _keypadExpanded = true;
+        });
+      }
     });
   }
 
   @override
   void dispose() {
-    _noteFocusNode.removeListener(_onNoteFocusChanged);
     _noteFocusNode.dispose();
+    _amountFocusNode.dispose();
     _amountController.dispose();
     _noteController.dispose();
     super.dispose();
   }
 
+  // --- Logika Kalkulator ---
   String _formatCalculatorDisplay() {
     if (_pendingOperator == null) {
       if (_currentDigits.isEmpty) return '';
@@ -149,7 +188,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   void _onAmountManualChanged(String raw) {
-    // Mendukung input langsung (mis. keyboard fisik / pengujian widget)
     final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
     final trimmed = digits.length > 12 ? digits.substring(0, 12) : digits;
     setState(() {
@@ -162,7 +200,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   void _onDigitTap(String digit) {
-    _noteFocusNode.unfocus();
     setState(() {
       _amountError = null;
       if (digit == '000') {
@@ -184,7 +221,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   void _onOperatorTap(String op) {
-    _noteFocusNode.unfocus();
     setState(() {
       _amountError = null;
       if (_pendingOperator != null && _currentDigits.isNotEmpty) {
@@ -205,8 +241,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     });
   }
 
-  void _onBackspaceTap() {
-    _noteFocusNode.unfocus();
+  void _onCalcBackspaceTap() {
     setState(() {
       _amountError = null;
       if (_currentDigits.isNotEmpty) {
@@ -222,8 +257,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     });
   }
 
-  void _onClearTap() {
-    _noteFocusNode.unfocus();
+  void _onCalcClearTap() {
     setState(() {
       _leftOperand = null;
       _pendingOperator = null;
@@ -244,8 +278,60 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     });
   }
 
-  void _cyclePaymentMethod() {
+  // --- Logika Keyboard Catatan QWERTY Bawaan ---
+  void _onNoteCharTap(String char) {
+    final current = _noteController.text;
+    if (current.length >= _maxNoteLength) return;
+    final nextText = '$current$char';
+    _noteController.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: nextText.length),
+    );
+    setState(() {
+      if (!_isSymbolLayer && _isShiftOn && char.trim().isNotEmpty) {
+        _isShiftOn = false;
+      }
+    });
+  }
+
+  void _onNoteBackspaceTap() {
+    final current = _noteController.text;
+    if (current.isEmpty) return;
+    final nextText = current.substring(0, current.length - 1);
+    _noteController.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: nextText.length),
+    );
+    setState(() {
+      if (nextText.isEmpty) {
+        _isShiftOn = true;
+      }
+    });
+  }
+
+  void _onNoteClearTap() {
+    _noteController.clear();
+    setState(() => _isShiftOn = true);
+  }
+
+  void _switchToAmountMode() {
     _noteFocusNode.unfocus();
+    setState(() {
+      _keypadMode = _KeypadMode.amount;
+      _keypadExpanded = true;
+    });
+  }
+
+  void _switchToNoteMode() {
+    _amountFocusNode.unfocus();
+    setState(() {
+      _keypadMode = _KeypadMode.note;
+      _keypadExpanded = true;
+      _isShiftOn = _noteController.text.isEmpty;
+    });
+  }
+
+  void _cyclePaymentMethod() {
     final idx = PaymentMethods.all.indexOf(_paymentMethod);
     final nextIdx = (idx + 1) % PaymentMethods.all.length;
     setState(() => _paymentMethod = PaymentMethods.all[nextIdx]);
@@ -287,7 +373,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   Future<void> _pickDate() async {
-    _noteFocusNode.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
@@ -300,7 +385,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   Future<void> _handleConfirmKey() async {
-    if (_hasPendingExpression) {
+    if (_keypadMode == _KeypadMode.amount && _hasPendingExpression) {
       _commitExpressionOnly();
       return;
     }
@@ -308,14 +393,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   }
 
   Future<void> _submit() async {
-    _noteFocusNode.unfocus();
     if (_pendingOperator != null) {
       _commitExpressionOnly();
     }
 
     final amount = _evaluateCalculator();
     if (amount <= 0) {
-      setState(() => _amountError = 'Masukkan nominal lebih dari Rp 0');
+      setState(() {
+        _amountError = 'Masukkan nominal lebih dari Rp 0';
+        _keypadMode = _KeypadMode.amount;
+        _keypadExpanded = true;
+      });
       return;
     }
 
@@ -428,7 +516,6 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               displayCategories.isNotEmpty ? displayCategories.first : null,
         );
 
-    final showKeypadGrid = _keypadExpanded && !_isNoteFocused;
     final panelBg =
         isDark ? AppColors.charcoalCard : AppColors.goldenYellow;
     final softKeyBg = isDark
@@ -436,12 +523,14 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
         : const Color(0xFFFFF4CC);
     final digitKeyBg = isDark ? AppColors.darkSurface : Colors.white;
     final keyTextColor = isDark ? Colors.white : AppColors.charcoalDark;
+    final isAmountMode = _keypadMode == _KeypadMode.amount;
+    final isNoteMode = _keypadMode == _KeypadMode.note;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
         ),
         child: Form(
           key: _formKey,
@@ -451,7 +540,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               // Bagian Atas: Header + Toggle Pengeluaran/Pemasukan + Grid Kategori
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -495,7 +584,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                           });
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           const spacing = 8.0;
@@ -511,12 +600,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                 width: itemWidth,
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(14),
-                                  onTap: () {
-                                    _noteFocusNode.unfocus();
-                                    setState(
-                                      () => _selectedCategoryId = cat.id,
-                                    );
-                                  },
+                                  onTap: () => setState(
+                                    () => _selectedCategoryId = cat.id,
+                                  ),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 4,
@@ -574,7 +660,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 ),
               ),
 
-              // Panel Keypad Kalkulator Bawaan bergaya Gambar 1 (tema Kuning Emas PayoCatet)
+              // Panel Input & Keyboard Bawaan PayoCatet (Kalkulator + QWERTY seragam)
               Container(
                 decoration: BoxDecoration(
                   color: panelBg,
@@ -592,21 +678,20 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 child: SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Handle kecil ^ / v untuk buka-tutup keypad
+                        // Handle kecil ^ / v untuk buka-tutup keyboard
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            _noteFocusNode.unfocus();
-                            setState(() => _keypadExpanded = !_keypadExpanded);
-                          },
+                          onTap: () => setState(
+                            () => _keypadExpanded = !_keypadExpanded,
+                          ),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            padding: const EdgeInsets.symmetric(vertical: 1),
                             child: Icon(
-                              showKeypadGrid
+                              _keypadExpanded
                                   ? Icons.keyboard_arrow_down_rounded
                                   : Icons.keyboard_arrow_up_rounded,
                               size: 20,
@@ -619,12 +704,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         ),
                         const SizedBox(height: 2),
 
-                        // Baris 0: Tombol Metode Bayar (kiri) + Bar Catatan & Nominal (kanan)
+                        // KOLOM 1 (KHUSUS NOMINAL Rp): Metode Bayar + Kotak Rp Terpisah
                         Row(
                           children: [
-                            // Pil Metode Bayar (ketuk untuk ganti Tunai / QRIS / Transfer)
                             _CalcPillKey(
-                              height: 46,
+                              height: 44,
                               width: 82,
                               backgroundColor: softKeyBg,
                               onTap: _cyclePaymentMethod,
@@ -651,117 +735,206 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Kotak Putih Gabungan: Catatan (kiri) + Nominal Rp (kanan)
                             Expanded(
-                              child: Container(
-                                height: 46,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: digitKeyBg,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: _amountError != null
-                                        ? colorScheme.error
-                                        : AppColors.charcoalDark
-                                            .withValues(alpha: 0.12),
+                              child: GestureDetector(
+                                onTap: _switchToAmountMode,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 140),
+                                  height: 44,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
                                   ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 5,
-                                      child: TextFormField(
-                                        controller: _noteController,
-                                        focusNode: _noteFocusNode,
-                                        maxLength: 60,
-                                        textInputAction: TextInputAction.done,
-                                        onFieldSubmitted: (_) =>
-                                            _noteFocusNode.unfocus(),
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: keyTextColor,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: 'Catatan singkat (opsional)',
-                                          counterText: '',
-                                          isDense: true,
-                                          filled: false,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                            vertical: 10,
-                                          ),
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          hintStyle: TextStyle(
-                                            fontSize: 12.5,
-                                            color: colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.72),
-                                          ),
-                                        ),
-                                      ),
+                                  decoration: BoxDecoration(
+                                    color: digitKeyBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _amountError != null
+                                          ? colorScheme.error
+                                          : (isAmountMode
+                                              ? (isDark
+                                                  ? AppColors.goldenYellow
+                                                  : AppColors.charcoalDark)
+                                              : Colors.transparent),
+                                      width: isAmountMode ||
+                                              _amountError != null
+                                          ? 1.8
+                                          : 1,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Rp',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Expanded(
-                                      flex: 5,
-                                      child: TextFormField(
-                                        controller: _amountController,
-                                        keyboardType: TextInputType.none,
-                                        textAlign: TextAlign.right,
-                                        onTap: () {
-                                          _noteFocusNode.unfocus();
-                                          if (!_keypadExpanded) {
-                                            setState(
-                                              () => _keypadExpanded = true,
-                                            );
-                                          }
-                                        },
-                                        onChanged: _onAmountManualChanged,
-                                        style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
-                                          color: keyTextColor,
-                                          letterSpacing: -0.3,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 3,
                                         ),
-                                        decoration: InputDecoration(
-                                          labelText: 'Nominal',
-                                          floatingLabelBehavior:
-                                              FloatingLabelBehavior.never,
-                                          hintText: '0',
-                                          isDense: true,
-                                          filled: false,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                            vertical: 10,
-                                          ),
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          hintStyle: TextStyle(
-                                            fontSize: 18,
+                                        decoration: BoxDecoration(
+                                          color: isAmountMode
+                                              ? AppColors.charcoalDark
+                                              : AppColors.softCream,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          'Rp',
+                                          style: TextStyle(
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w900,
-                                            color: keyTextColor
-                                                .withValues(alpha: 0.35),
+                                            color: isAmountMode
+                                                ? AppColors.goldenYellow
+                                                : AppColors.charcoalDark,
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _amountController,
+                                          focusNode: _amountFocusNode,
+                                          keyboardType: TextInputType.none,
+                                          textAlign: TextAlign.right,
+                                          onTap: _switchToAmountMode,
+                                          onChanged: _onAmountManualChanged,
+                                          style: TextStyle(
+                                            fontSize: 19,
+                                            fontWeight: FontWeight.w900,
+                                            color: keyTextColor,
+                                            letterSpacing: -0.3,
+                                          ),
+                                          decoration: InputDecoration(
+                                            labelText: 'Nominal',
+                                            floatingLabelBehavior:
+                                                FloatingLabelBehavior.never,
+                                            hintText: '0',
+                                            isDense: true,
+                                            filled: false,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                              vertical: 9,
+                                            ),
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            hintStyle: TextStyle(
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.w900,
+                                              color: keyTextColor
+                                                  .withValues(alpha: 0.35),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ],
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        // KOLOM 2 (KHUSUS CATATAN SINGKAT): Terpisah jelas dari kolom Rp
+                        GestureDetector(
+                          onTap: _switchToNoteMode,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 140),
+                            height: 42,
+                            padding: const EdgeInsets.only(left: 12, right: 6),
+                            decoration: BoxDecoration(
+                              color: digitKeyBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isNoteMode
+                                    ? (isDark
+                                        ? AppColors.goldenYellow
+                                        : AppColors.charcoalDark)
+                                    : Colors.transparent,
+                                width: isNoteMode ? 1.8 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.edit_note_rounded,
+                                  size: 20,
+                                  color: isNoteMode
+                                      ? (isDark
+                                          ? AppColors.goldenYellow
+                                          : AppColors.charcoalDark)
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _noteController,
+                                    focusNode: _noteFocusNode,
+                                    keyboardType: TextInputType.none,
+                                    maxLength: _maxNoteLength,
+                                    onTap: _switchToNoteMode,
+                                    onChanged: (_) => setState(() {}),
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: keyTextColor,
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: 'Catatan singkat (opsional)',
+                                      floatingLabelBehavior:
+                                          FloatingLabelBehavior.never,
+                                      hintText: 'Tulis catatan singkat...',
+                                      counterText: '',
+                                      isDense: true,
+                                      filled: false,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        vertical: 9,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      hintStyle: TextStyle(
+                                        fontSize: 13,
+                                        color: colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.72),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (_noteController.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: 'Hapus catatan',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    onPressed: _onNoteClearTap,
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  )
+                                else
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Text(
+                                      isNoteMode ? 'ABC' : 'Ketik',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isNoteMode
+                                            ? AppColors.goldenYellowDeep
+                                            : colorScheme.onSurfaceVariant
+                                                .withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
 
                         if (_amountError != null) ...[
@@ -778,290 +951,30 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                           ),
                         ],
 
-                        if (_isNoteFocused) ...[
+                        if (_keypadExpanded) ...[
                           const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 44,
-                            child: FilledButton.icon(
-                              onPressed: _isSaving ? null : _submit,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.charcoalDark,
-                                foregroundColor: AppColors.goldenYellow,
-                              ),
-                              icon: const Icon(Icons.check_rounded, size: 18),
-                              label: Text(
-                                _isEditing
-                                    ? 'Simpan Perubahan'
-                                    : 'Simpan ${_type.label}',
-                              ),
+                          if (isAmountMode)
+                            _buildCalculatorKeypad(
+                              selectedCategory: selectedCategory,
+                              softKeyBg: softKeyBg,
+                              digitKeyBg: digitKeyBg,
+                              keyTextColor: keyTextColor,
+                              isDark: isDark,
+                            )
+                          else
+                            _buildNoteQwertyKeyboard(
+                              softKeyBg: softKeyBg,
+                              digitKeyBg: digitKeyBg,
+                              keyTextColor: keyTextColor,
+                              isDark: isDark,
                             ),
-                          ),
-                        ] else if (showKeypadGrid) ...[
-                          const SizedBox(height: 8),
-                          // Baris 1: Ikon Kategori | HARI INI | C (Clear) | ✓ / = (Simpan)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: () => setState(
-                                    () => _keypadExpanded = !_keypadExpanded,
-                                  ),
-                                  child: selectedCategory != null
-                                      ? CategoryIconBadge(
-                                          iconKey: selectedCategory.iconKey,
-                                          color: selectedCategory.color,
-                                          size: 28,
-                                          showShadow: false,
-                                        )
-                                      : Icon(
-                                          Icons.category_rounded,
-                                          size: 20,
-                                          color: keyTextColor,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: _pickDate,
-                                  child: Text(
-                                    _datePillLabel(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: keyTextColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: _onClearTap,
-                                  child: Text(
-                                    'C',
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w900,
-                                      color: keyTextColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  key: const ValueKey('calc_confirm_key'),
-                                  backgroundColor: AppColors.charcoalDark,
-                                  onTap: _isSaving ? null : _handleConfirmKey,
-                                  child: _isSaving
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.2,
-                                            color: AppColors.goldenYellow,
-                                          ),
-                                        )
-                                      : _hasPendingExpression
-                                          ? const Text(
-                                              '=',
-                                              style: TextStyle(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w900,
-                                                color: AppColors.goldenYellow,
-                                              ),
-                                            )
-                                          : const Icon(
-                                              Icons.check_rounded,
-                                              size: 24,
-                                              color: AppColors.goldenYellow,
-                                            ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-
-                          // Baris 2: × | 7 | 8 | 9
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: () => _onOperatorTap('×'),
-                                  child: _calcLabel('×', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('7'),
-                                  child: _calcLabel('7', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('8'),
-                                  child: _calcLabel('8', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('9'),
-                                  child: _calcLabel('9', keyTextColor, 20),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-
-                          // Baris 3: ÷ | 4 | 5 | 6
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: () => _onOperatorTap('÷'),
-                                  child: _calcLabel('÷', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('4'),
-                                  child: _calcLabel('4', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('5'),
-                                  child: _calcLabel('5', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('6'),
-                                  child: _calcLabel('6', keyTextColor, 20),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-
-                          // Baris 4: - | 1 | 2 | 3
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: () => _onOperatorTap('-'),
-                                  child: _calcLabel('-', keyTextColor, 22),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('1'),
-                                  child: _calcLabel('1', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('2'),
-                                  child: _calcLabel('2', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('3'),
-                                  child: _calcLabel('3', keyTextColor, 20),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-
-                          // Baris 5: + | 000 | 0 | ⌫
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: softKeyBg,
-                                  onTap: () => _onOperatorTap('+'),
-                                  child: _calcLabel('+', keyTextColor, 21),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('000'),
-                                  child: _calcLabel('000', keyTextColor, 16),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  backgroundColor: digitKeyBg,
-                                  onTap: () => _onDigitTap('0'),
-                                  child: _calcLabel('0', keyTextColor, 20),
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: _CalcPillKey(
-                                  key: const ValueKey('calc_backspace_key'),
-                                  backgroundColor: softKeyBg,
-                                  onTap: _onBackspaceTap,
-                                  onLongPress: _onClearTap,
-                                  child: Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.expense
-                                          .withValues(alpha: 0.18),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.backspace_outlined,
-                                      size: 16,
-                                      color: isDark
-                                          ? const Color(0xFFFCA5A5)
-                                          : AppColors.expense,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                         ] else ...[
                           const SizedBox(height: 8),
                           SizedBox(
                             width: double.infinity,
                             height: 44,
                             child: FilledButton.icon(
+                              key: const ValueKey('calc_confirm_key'),
                               onPressed: _isSaving ? null : _submit,
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.charcoalDark,
@@ -1088,6 +1001,596 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     );
   }
 
+  Widget _buildCalculatorKeypad({
+    required CategoryModel? selectedCategory,
+    required Color softKeyBg,
+    required Color digitKeyBg,
+    required Color keyTextColor,
+    required bool isDark,
+  }) {
+    const keyH = 40.0;
+    const gap = 6.0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Baris 1: Ikon Kategori | HARI INI | C | = / ✓
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => setState(() => _keypadExpanded = !_keypadExpanded),
+                child: selectedCategory != null
+                    ? CategoryIconBadge(
+                        iconKey: selectedCategory.iconKey,
+                        color: selectedCategory.color,
+                        size: 26,
+                        showShadow: false,
+                      )
+                    : Icon(
+                        Icons.category_rounded,
+                        size: 20,
+                        color: keyTextColor,
+                      ),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _pickDate,
+                child: Text(
+                  _datePillLabel(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _onCalcClearTap,
+                child: Text(
+                  'C',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                key: const ValueKey('calc_confirm_key'),
+                height: keyH,
+                backgroundColor: AppColors.charcoalDark,
+                onTap: _isSaving ? null : _handleConfirmKey,
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.goldenYellow,
+                        ),
+                      )
+                    : _hasPendingExpression
+                        ? const Text(
+                            '=',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.goldenYellow,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.check_rounded,
+                            size: 23,
+                            color: AppColors.goldenYellow,
+                          ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: gap),
+
+        // Baris 2: × | 7 | 8 | 9
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => _onOperatorTap('×'),
+                child: _calcLabel('×', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('7'),
+                child: _calcLabel('7', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('8'),
+                child: _calcLabel('8', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('9'),
+                child: _calcLabel('9', keyTextColor, 19),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: gap),
+
+        // Baris 3: ÷ | 4 | 5 | 6
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => _onOperatorTap('÷'),
+                child: _calcLabel('÷', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('4'),
+                child: _calcLabel('4', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('5'),
+                child: _calcLabel('5', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('6'),
+                child: _calcLabel('6', keyTextColor, 19),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: gap),
+
+        // Baris 4: - | 1 | 2 | 3
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => _onOperatorTap('-'),
+                child: _calcLabel('-', keyTextColor, 21),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('1'),
+                child: _calcLabel('1', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('2'),
+                child: _calcLabel('2', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('3'),
+                child: _calcLabel('3', keyTextColor, 19),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: gap),
+
+        // Baris 5: + | 000 | 0 | ⌫
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => _onOperatorTap('+'),
+                child: _calcLabel('+', keyTextColor, 20),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('000'),
+                child: _calcLabel('000', keyTextColor, 15.5),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onDigitTap('0'),
+                child: _calcLabel('0', keyTextColor, 19),
+              ),
+            ),
+            const SizedBox(width: gap),
+            Expanded(
+              child: _CalcPillKey(
+                key: const ValueKey('calc_backspace_key'),
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _onCalcBackspaceTap,
+                onLongPress: _onCalcClearTap,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: AppColors.expense.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.backspace_outlined,
+                    size: 15,
+                    color: isDark ? const Color(0xFFFCA5A5) : AppColors.expense,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNoteQwertyKeyboard({
+    required Color softKeyBg,
+    required Color digitKeyBg,
+    required Color keyTextColor,
+    required bool isDark,
+  }) {
+    const keyH = 40.0;
+    const rowGap = 6.0;
+    const colGap = 4.5;
+
+    final row1 = _isSymbolLayer
+        ? _symbolRow1
+        : _qwertyRow1
+            .map((k) => _isShiftOn ? k.toUpperCase() : k)
+            .toList(growable: false);
+    final row2 = _isSymbolLayer
+        ? _symbolRow2
+        : _qwertyRow2
+            .map((k) => _isShiftOn ? k.toUpperCase() : k)
+            .toList(growable: false);
+    final row3 = _isSymbolLayer
+        ? _symbolRow3
+        : _qwertyRow3
+            .map((k) => _isShiftOn ? k.toUpperCase() : k)
+            .toList(growable: false);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Baris Aksi (seragam dengan Baris 1 Kalkulator): Rp 123 | HARI INI | C | ✓ Simpan
+        Row(
+          children: [
+            Expanded(
+              child: _CalcPillKey(
+                key: const ValueKey('switch_to_calc_key'),
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _switchToAmountMode,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.calculate_outlined,
+                      size: 15,
+                      color: keyTextColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Rp 123',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: keyTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _pickDate,
+                child: Text(
+                  _datePillLabel(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _onNoteClearTap,
+                child: Text(
+                  'C',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _CalcPillKey(
+                key: const ValueKey('calc_confirm_key'),
+                height: keyH,
+                backgroundColor: AppColors.charcoalDark,
+                onTap: _isSaving ? null : _submit,
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.goldenYellow,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.check_rounded,
+                        size: 23,
+                        color: AppColors.goldenYellow,
+                      ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: rowGap),
+
+        // Baris QWERTY 1: Q W E R T Y U I O P (atau 1..0)
+        Row(
+          children: [
+            for (var i = 0; i < row1.length; i++) ...[
+              Expanded(
+                child: _CalcPillKey(
+                  height: keyH,
+                  radius: 12,
+                  backgroundColor: digitKeyBg,
+                  onTap: () => _onNoteCharTap(row1[i]),
+                  child: _calcLabel(row1[i], keyTextColor, 15.5),
+                ),
+              ),
+              if (i < row1.length - 1) const SizedBox(width: colGap),
+            ],
+          ],
+        ),
+        const SizedBox(height: rowGap),
+
+        // Baris QWERTY 2: A S D F G H J K L (sedikit menjorok ke tengah)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              for (var i = 0; i < row2.length; i++) ...[
+                Expanded(
+                  child: _CalcPillKey(
+                    height: keyH,
+                    radius: 12,
+                    backgroundColor: digitKeyBg,
+                    onTap: () => _onNoteCharTap(row2[i]),
+                    child: _calcLabel(row2[i], keyTextColor, 15.5),
+                  ),
+                ),
+                if (i < row2.length - 1) const SizedBox(width: colGap),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: rowGap),
+
+        // Baris QWERTY 3: ⇧ | Z X C V B N M | ⌫
+        Row(
+          children: [
+            SizedBox(
+              width: 42,
+              child: _CalcPillKey(
+                key: const ValueKey('note_shift_key'),
+                height: keyH,
+                radius: 12,
+                backgroundColor: !_isSymbolLayer && _isShiftOn
+                    ? AppColors.charcoalDark
+                    : softKeyBg,
+                onTap: () => setState(() {
+                  if (_isSymbolLayer) {
+                    _isSymbolLayer = false;
+                  } else {
+                    _isShiftOn = !_isShiftOn;
+                  }
+                }),
+                child: Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 18,
+                  color: !_isSymbolLayer && _isShiftOn
+                      ? AppColors.goldenYellow
+                      : keyTextColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            for (var i = 0; i < row3.length; i++) ...[
+              Expanded(
+                child: _CalcPillKey(
+                  height: keyH,
+                  radius: 12,
+                  backgroundColor: digitKeyBg,
+                  onTap: () => _onNoteCharTap(row3[i]),
+                  child: _calcLabel(row3[i], keyTextColor, 15.5),
+                ),
+              ),
+              if (i < row3.length - 1) const SizedBox(width: colGap),
+            ],
+            const SizedBox(width: 5),
+            SizedBox(
+              width: 44,
+              child: _CalcPillKey(
+                key: const ValueKey('note_backspace_key'),
+                height: keyH,
+                radius: 12,
+                backgroundColor: softKeyBg,
+                onTap: _onNoteBackspaceTap,
+                onLongPress: _onNoteClearTap,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: AppColors.expense.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.backspace_outlined,
+                    size: 14,
+                    color: isDark ? const Color(0xFFFCA5A5) : AppColors.expense,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: rowGap),
+
+        // Baris QWERTY 4: ?123 | Spasi | , | Selesai (kembali ke nominal)
+        Row(
+          children: [
+            SizedBox(
+              width: 58,
+              child: _CalcPillKey(
+                key: const ValueKey('note_symbol_toggle_key'),
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: () => setState(() => _isSymbolLayer = !_isSymbolLayer),
+                child: Text(
+                  _isSymbolLayer ? 'ABC' : '?123',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _CalcPillKey(
+                key: const ValueKey('note_space_key'),
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onNoteCharTap(' '),
+                child: Text(
+                  'Spasi',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: keyTextColor.withValues(alpha: 0.72),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 42,
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: digitKeyBg,
+                onTap: () => _onNoteCharTap('&'),
+                child: _calcLabel('&', keyTextColor, 15.5),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 68,
+              child: _CalcPillKey(
+                height: keyH,
+                backgroundColor: softKeyBg,
+                onTap: _switchToAmountMode,
+                child: Text(
+                  'Selesai',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: keyTextColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _calcLabel(String text, Color color, double size) {
     return Text(
       text,
@@ -1107,8 +1610,9 @@ class _CalcPillKey extends StatelessWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.height = 42,
+    this.height = 40,
     this.width,
+    this.radius = 999,
   });
 
   final Color backgroundColor;
@@ -1117,12 +1621,13 @@ class _CalcPillKey extends StatelessWidget {
   final VoidCallback? onLongPress;
   final double height;
   final double? width;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: backgroundColor,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(radius),
       elevation: 1,
       shadowColor: Colors.black.withValues(alpha: 0.14),
       clipBehavior: Clip.antiAlias,
