@@ -77,7 +77,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final expenseCategories =
         provider.activeCategories(type: TransactionType.expense);
-    final quickCategories = expenseCategories.take(7).toList(growable: false);
+    // Lewati kategori "Lainnya" di kotak cepat Beranda agar tidak terkesan dobel dengan "Lihat Semua"
+    final specificExpenseCategories = expenseCategories
+        .where(
+          (c) =>
+              c.iconKey != 'more_horiz' &&
+              c.name.trim().toLowerCase() != 'lainnya',
+        )
+        .toList(growable: false);
+    final quickCategories =
+        specificExpenseCategories.take(7).toList(growable: false);
 
     final todayKey = Formatters.dateOnly(DateTime.now());
     final todayTxs = provider.monthTransactions

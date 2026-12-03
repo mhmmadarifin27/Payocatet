@@ -231,6 +231,7 @@ class _IllustratedCategoryPainter extends CustomPainter {
     'shopping_bag',
     'receipt_long',
     'movie',
+    'medical_services',
     'payments',
     'work',
     'card_giftcard',
@@ -276,6 +277,8 @@ class _IllustratedCategoryPainter extends CustomPainter {
         _paintBillsAndReceipt(canvas, s, ink, thinInk);
       case 'movie':
         _paintEntertainment(canvas, s, ink, thinInk);
+      case 'medical_services':
+        _paintHealthMedical(canvas, s, ink, thinInk);
       case 'payments':
         _paintSalaryAndCoins(canvas, s, ink, thinInk);
       case 'work':
@@ -678,6 +681,93 @@ class _IllustratedCategoryPainter extends CustomPainter {
       ..close();
     canvas.drawPath(play, _fill(0xFFFDE047));
     canvas.drawPath(play, ink);
+  }
+
+  // 6b. Kesehatan: kotak medis putih-teal + palang merah + kapsul & daun segar
+  void _paintHealthMedical(
+    Canvas canvas,
+    double s,
+    Paint ink,
+    Paint thinInk,
+  ) {
+    // Daun herbal hijau di belakang kanan atas
+    final leaf = Path()
+      ..moveTo(18.6 * s, 13.8 * s)
+      ..quadraticBezierTo(20.0 * s, 6.2 * s, 26.8 * s, 6.2 * s)
+      ..quadraticBezierTo(26.6 * s, 13.4 * s, 19.6 * s, 14.8 * s)
+      ..close();
+    canvas.drawPath(leaf, _fill(0xFF34D399));
+    canvas.drawPath(leaf, ink);
+    canvas.drawLine(Offset(20.2 * s, 13.2 * s), Offset(24.6 * s, 8.6 * s), thinInk);
+
+    // Gagang tas medis
+    final handle = Path()
+      ..moveTo(10.8 * s, 11.4 * s)
+      ..lineTo(10.8 * s, 8.8 * s)
+      ..quadraticBezierTo(10.8 * s, 7.4 * s, 12.2 * s, 7.4 * s)
+      ..lineTo(16.8 * s, 7.4 * s)
+      ..quadraticBezierTo(18.2 * s, 7.4 * s, 18.2 * s, 8.8 * s)
+      ..lineTo(18.2 * s, 11.4 * s);
+    canvas.drawPath(handle, ink);
+
+    // Badan kotak P3K / medis putih-mint
+    final kit = RRect.fromRectAndRadius(
+      Rect.fromLTWH(4.6 * s, 11.2 * s, 19.8 * s, 14.8 * s),
+      Radius.circular(3.4 * s),
+    );
+    canvas.drawRRect(kit, _fill(0xFFFFFFFF));
+    canvas.drawRRect(kit, ink);
+
+    // Pita teal tipis di bawah kotak medis
+    final strip = RRect.fromRectAndRadius(
+      Rect.fromLTWH(5.2 * s, 21.8 * s, 18.6 * s, 3.6 * s),
+      Radius.circular(1.6 * s),
+    );
+    canvas.drawRRect(strip, _fill(0xFFCCFBF1));
+
+    // Simbol palang medis merah cerah di tengah kotak
+    final crossV = RRect.fromRectAndRadius(
+      Rect.fromLTWH(12.6 * s, 14.0 * s, 3.8 * s, 9.2 * s),
+      Radius.circular(1.0 * s),
+    );
+    final crossH = RRect.fromRectAndRadius(
+      Rect.fromLTWH(9.9 * s, 16.7 * s, 9.2 * s, 3.8 * s),
+      Radius.circular(1.0 * s),
+    );
+    canvas.drawRRect(crossV, _fill(0xFFEF4444));
+    canvas.drawRRect(crossH, _fill(0xFFEF4444));
+    final crossOutline = Path()
+      ..moveTo(12.6 * s, 14.0 * s)
+      ..lineTo(16.4 * s, 14.0 * s)
+      ..lineTo(16.4 * s, 16.7 * s)
+      ..lineTo(19.1 * s, 16.7 * s)
+      ..lineTo(19.1 * s, 20.5 * s)
+      ..lineTo(16.4 * s, 20.5 * s)
+      ..lineTo(16.4 * s, 23.2 * s)
+      ..lineTo(12.6 * s, 23.2 * s)
+      ..lineTo(12.6 * s, 20.5 * s)
+      ..lineTo(9.9 * s, 20.5 * s)
+      ..lineTo(9.9 * s, 16.7 * s)
+      ..lineTo(12.6 * s, 16.7 * s)
+      ..close();
+    canvas.drawPath(crossOutline, thinInk);
+
+    // Kapsul vitamin kuning-oranye kecil di pojok kanan bawah
+    canvas.save();
+    canvas.translate(23.8 * s, 22.8 * s);
+    canvas.rotate(-0.55);
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromLTWH(-4.6 * s, -2.5 * s, 9.2 * s, 5.0 * s),
+      Radius.circular(2.5 * s),
+    );
+    canvas.drawRRect(pill, _fill(0xFFFACC15));
+    canvas.save();
+    canvas.clipRRect(pill);
+    canvas.drawRect(Rect.fromLTWH(0, -3.0 * s, 5.2 * s, 6.0 * s), _fill(0xFF14B8A6));
+    canvas.restore();
+    canvas.drawRRect(pill, ink);
+    canvas.drawLine(Offset(0, -2.3 * s), Offset(0, 2.3 * s), thinInk);
+    canvas.restore();
   }
 
   // 7. Gaji / Uang Saku: lembar uang hijau + tumpukan koin emas

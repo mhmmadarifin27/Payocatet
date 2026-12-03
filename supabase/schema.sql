@@ -102,13 +102,14 @@ BEGIN
 
   INSERT INTO public.categories (user_id, name, type, icon_key, color_hex)
   VALUES
-    -- 7 Kategori Pengeluaran
+    -- 8 Kategori Pengeluaran
     (NEW.id, 'Makan & Minum', 'expense', 'restaurant', '#EF4444'),
     (NEW.id, 'Ngopi & Jajan', 'expense', 'local_cafe', '#F59E0B'),
     (NEW.id, 'Transportasi', 'expense', 'directions_car', '#3B82F6'),
     (NEW.id, 'Belanja', 'expense', 'shopping_bag', '#EC4899'),
     (NEW.id, 'Tagihan & Pulsa', 'expense', 'receipt_long', '#8B5CF6'),
     (NEW.id, 'Hiburan', 'expense', 'movie', '#10B981'),
+    (NEW.id, 'Kesehatan', 'expense', 'medical_services', '#14B8A6'),
     (NEW.id, 'Lainnya', 'expense', 'more_horiz', '#64748B'),
     -- 4 Kategori Pemasukan
     (NEW.id, 'Gaji / Uang Saku', 'income', 'payments', '#10B981'),

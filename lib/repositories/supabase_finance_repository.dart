@@ -64,6 +64,37 @@ class SupabaseFinanceRepository implements FinanceRepository {
           .toList();
     }
 
+    // Backfill otomatis kategori "Kesehatan" sekali saja untuk akun lama
+    // yang masih memiliki tepat 7 kategori pengeluaran bawaan versi awal.
+    final hasHealth = list.any(
+      (c) =>
+          c.iconKey == 'medical_services' ||
+          c.name.trim().toLowerCase() == 'kesehatan',
+    );
+    final expenseCats =
+        list.where((c) => c.type.dbValue == 'expense').toList(growable: false);
+    final hasLegacySeven = expenseCats.length == 7 &&
+        expenseCats.any((c) => c.iconKey == 'more_horiz');
+    if (!hasHealth && hasLegacySeven) {
+      try {
+        final insertedHealth = await _client
+            .from('categories')
+            .insert({
+              'user_id': _userId,
+              'name': 'Kesehatan',
+              'type': 'expense',
+              'icon_key': 'medical_services',
+              'color_hex': '#14B8A6',
+              'is_archived': false,
+            })
+            .select()
+            .single();
+        list.add(CategoryModel.fromJson(insertedHealth));
+      } catch (_) {
+        // Tetap tampilkan kategori yang ada jika insert gagal
+      }
+    }
+
     return list;
   }
 

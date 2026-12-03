@@ -10,6 +10,7 @@ class DefaultCategories {
   static const String expShoppingId = 'cat-exp-shopping';
   static const String expBillsId = 'cat-exp-bills';
   static const String expEntertainmentId = 'cat-exp-entertainment';
+  static const String expHealthId = 'cat-exp-health';
   static const String expOtherId = 'cat-exp-other';
 
   static const String incSalaryId = 'cat-inc-salary';
@@ -66,6 +67,14 @@ class DefaultCategories {
         type: TransactionType.expense,
         iconKey: 'movie',
         colorHex: '#10B981',
+        createdAt: now,
+      ),
+      CategoryModel(
+        id: expHealthId,
+        name: 'Kesehatan',
+        type: TransactionType.expense,
+        iconKey: 'medical_services',
+        colorHex: '#14B8A6',
         createdAt: now,
       ),
       CategoryModel(

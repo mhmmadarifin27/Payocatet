@@ -31,14 +31,15 @@ void main() {
     expect(find.text('Budget'), findsNothing);
     expect(find.text('CATAT'), findsOneWidget);
 
-    // Kotak kategori mengambang berisi 8 tombol (7 kategori + Lihat Semua)
+    // Kotak kategori mengambang berisi 8 tombol (7 kategori spesifik + Lihat Semua, tanpa Lainnya)
     expect(find.text('Makan'), findsOneWidget);
     expect(find.text('Ngopi'), findsOneWidget);
     expect(find.text('Transportasi'), findsOneWidget);
     expect(find.text('Belanja'), findsOneWidget);
     expect(find.text('Tagihan'), findsOneWidget);
     expect(find.text('Hiburan'), findsOneWidget);
-    expect(find.text('Lainnya'), findsOneWidget);
+    expect(find.text('Kesehatan'), findsOneWidget);
+    expect(find.text('Lainnya'), findsNothing);
     expect(find.text('Lihat Semua'), findsNWidgets(2));
 
     // Ketuk tombol bulat tengah CATAT
