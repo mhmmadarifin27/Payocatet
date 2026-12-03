@@ -88,13 +88,17 @@ class CategoryIconBadge extends StatelessWidget {
                 ),
               )
             : hasIllustration
-                ? SizedBox(
-                    width: size * 0.84,
-                    height: size * 0.84,
-                    child: CustomPaint(
-                      painter: _IllustratedCategoryPainter(
-                        iconKey: iconKey,
-                        accentColor: color,
+                ? RepaintBoundary(
+                    child: SizedBox(
+                      width: size * 0.84,
+                      height: size * 0.84,
+                      child: CustomPaint(
+                        isComplex: true,
+                        willChange: false,
+                        painter: _IllustratedCategoryPainter(
+                          iconKey: iconKey,
+                          accentColor: color,
+                        ),
                       ),
                     ),
                   )

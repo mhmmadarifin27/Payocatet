@@ -36,11 +36,22 @@ class UserProfile {
   final int savedCount;
   final double rating;
 
+  // Cache hasil base64Decode agar MemoryImage tidak melakukan decode ulang
+  // setiap kali widget di-rebuild (mis. saat animasi keyboard sistem).
+  static String? _lastDecodedSource;
+  static Uint8List? _lastDecodedBytes;
+
   Uint8List? get photoBytes {
     final raw = photoBase64;
     if (raw == null || raw.isEmpty) return null;
+    if (identical(raw, _lastDecodedSource) || raw == _lastDecodedSource) {
+      return _lastDecodedBytes;
+    }
     try {
-      return base64Decode(raw);
+      final decoded = base64Decode(raw);
+      _lastDecodedSource = raw;
+      _lastDecodedBytes = decoded;
+      return decoded;
     } catch (_) {
       return null;
     }

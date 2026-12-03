@@ -8,6 +8,7 @@ import '../models/recurring_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../widgets/category_icon_badge.dart';
+import '../widgets/keyboard_inset_padding.dart';
 
 class RecurringScreen extends StatelessWidget {
   const RecurringScreen({super.key});
@@ -25,7 +26,9 @@ class RecurringScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (_) => _RecurringFormSheet(existing: existing),
+      builder: (_) => KeyboardInsetPadding(
+        child: _RecurringFormSheet(existing: existing),
+      ),
     );
   }
 
@@ -81,6 +84,7 @@ class RecurringScreen extends StatelessWidget {
     final items = provider.recurringTransactions;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Transaksi Rutin'),
         centerTitle: true,
@@ -398,11 +402,10 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
       _categoryId = cats.first.id;
     }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Form(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -569,7 +572,6 @@ class _RecurringFormSheetState extends State<_RecurringFormSheet> {
             ],
           ),
         ),
-      ),
     );
   }
 }

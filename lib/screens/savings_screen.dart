@@ -8,6 +8,7 @@ import '../models/savings_entry_model.dart';
 import '../models/savings_goal_model.dart';
 import '../providers/finance_provider.dart';
 import '../widgets/category_icon_badge.dart';
+import '../widgets/keyboard_inset_padding.dart';
 import 'splash_screen.dart';
 
 class SavingsScreen extends StatelessWidget {
@@ -64,6 +65,7 @@ class SavingsScreen extends StatelessWidget {
         totalTarget > 0 ? (totalSaved / totalTarget).clamp(0.0, 1.0) : 0.0;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Tabungan'),
         centerTitle: true,
@@ -604,7 +606,9 @@ Future<void> showSavingsGoalFormSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
-    builder: (_) => _SavingsGoalFormSheet(existing: existing),
+    builder: (_) => KeyboardInsetPadding(
+      child: _SavingsGoalFormSheet(existing: existing),
+    ),
   );
 }
 
@@ -745,13 +749,11 @@ class _SavingsGoalFormSheetState extends State<_SavingsGoalFormSheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final previewColor = AppColors.fromHex(_colorHex);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Form(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -998,7 +1000,6 @@ class _SavingsGoalFormSheetState extends State<_SavingsGoalFormSheet> {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -1018,7 +1019,9 @@ Future<void> showSavingsEntrySheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
-    builder: (_) => _SavingsEntrySheet(goal: goal, initialType: initialType),
+    builder: (_) => KeyboardInsetPadding(
+      child: _SavingsEntrySheet(goal: goal, initialType: initialType),
+    ),
   );
 }
 
@@ -1147,14 +1150,12 @@ class _SavingsEntrySheetState extends State<_SavingsEntrySheet> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final isDeposit = _type == SavingsEntryType.deposit;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Form(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1449,7 +1450,6 @@ class _SavingsEntrySheetState extends State<_SavingsEntrySheet> {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -1575,7 +1575,7 @@ class _SavingsDetailSheetState extends State<_SavingsDetailSheet> {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.78,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),

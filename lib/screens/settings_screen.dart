@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
 import '../providers/theme_provider.dart';
 import 'categories_screen.dart';
+import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'recurring_screen.dart';
 import 'savings_screen.dart';
@@ -38,6 +39,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ..showSnackBar(
           const SnackBar(
             content: Text('Profil berhasil diperbarui'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  Future<void> _openChangePasswordSheet(BuildContext context) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const ChangePasswordScreen(),
+      ),
+    );
+
+    if (changed == true && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Kata sandi berhasil diperbarui'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -123,21 +143,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
         finance.recurringTransactions.where((r) => r.isActive).length;
 
     return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 36),
-        children: [
-          // Header Kuning Emas Melengkung + Kartu Profil Mengambang (Layar 8 PDF)
-          Stack(
-            children: [
-              Container(
-                height: 158,
-                decoration: const BoxDecoration(
-                  color: AppColors.goldenYellow,
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(28),
-                  ),
-                ),
-              ),
+      resizeToAvoidBottomInset: false,
+      body: RefreshIndicator(
+        color: AppColors.charcoalDark,
+        backgroundColor: Colors.white,
+        edgeOffset: MediaQuery.viewPaddingOf(context).top,
+        onRefresh: () => finance.refresh(),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 36),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header Kuning Emas Melengkung + Kartu Profil Mengambang (Layar 8 PDF)
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Positioned(
+                          top: -1000,
+                          left: 0,
+                          right: 0,
+                          height: 1158,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.goldenYellow,
+                              borderRadius: BorderRadius.vertical(
+                                bottom: Radius.circular(28),
+                              ),
+                            ),
+                          ),
+                        ),
               SafeArea(
                 bottom: false,
                 child: Padding(
@@ -456,6 +496,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
+                      _rowDivider(colorScheme),
+                      _SettingsRow(
+                        title: 'Ubah Kata Sandi',
+                        subtitle: 'Perbarui keamanan sandi akun',
+                        onTap: () => _openChangePasswordSheet(context),
+                      ),
                       if (isCloud) ...[
                         _rowDivider(colorScheme),
                         InkWell(
@@ -500,7 +546,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-        ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

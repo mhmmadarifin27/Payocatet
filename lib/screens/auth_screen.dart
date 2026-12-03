@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/keyboard_inset_padding.dart';
 import '../widgets/payocatet_brand.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -71,9 +72,11 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
@@ -117,6 +120,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         hintText: 'Email',
@@ -134,6 +139,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      enableIMEPersonalizedLearning: false,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submitEmail(),
                       decoration: InputDecoration(
@@ -260,6 +268,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ],
                     ),
+                    const KeyboardInsetSpacer(),
                   ],
                 ),
               ),

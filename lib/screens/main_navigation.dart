@@ -76,13 +76,15 @@ class _MainNavigationState extends State<MainNavigation> {
         : AppColors.cardBorderLight;
 
     return Scaffold(
+      // Mencegah 4 tab di IndexedStack ikut resize & repaint tiap frame saat keyboard sistem muncul
+      resizeToAvoidBottomInset: false,
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          _buildTab(0),
-          _buildTab(1),
-          _buildTab(2),
-          _buildTab(3),
+          RepaintBoundary(child: _buildTab(0)),
+          RepaintBoundary(child: _buildTab(1)),
+          RepaintBoundary(child: _buildTab(2)),
+          RepaintBoundary(child: _buildTab(3)),
         ],
       ),
       bottomNavigationBar: SafeArea(

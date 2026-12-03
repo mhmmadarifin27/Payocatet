@@ -536,6 +536,44 @@ void main() {
       await tester.tap(find.byTooltip('Edit Profil'));
       await tester.pumpAndSettle();
       expect(find.text('Ubah Foto Profil'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // 4. Uji Ubah Kata Sandi di tab Saya (validasi mismatch lalu sukses)
+      final changePwRow = find.text('Ubah Kata Sandi');
+      await tester.scrollUntilVisible(
+        changePwRow,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(changePwRow);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Kata Sandi Saat Ini'),
+        'lama123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Kata Sandi Baru'),
+        'baru456',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Konfirmasi Kata Sandi Baru'),
+        'tidakcocok',
+      );
+      await tester.tap(find.text('Simpan Kata Sandi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Konfirmasi kata sandi tidak cocok'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Konfirmasi Kata Sandi Baru'),
+        'baru456',
+      );
+      await tester.tap(find.text('Simpan Kata Sandi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kata sandi berhasil diperbarui'), findsOneWidget);
     },
   );
 }

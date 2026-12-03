@@ -35,17 +35,44 @@ class _StatsScreenState extends State<StatsScreen> {
         : null;
 
     return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 36),
-        children: [
-          // Header Kuning Emas + Pil Bulan Gelap + 2 Kartu Ringkasan (Total Bulan Ini & Rata-rata/Hari)
-          Container(
-            decoration: const BoxDecoration(
-              color: AppColors.goldenYellow,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-            child: SafeArea(
+      resizeToAvoidBottomInset: false,
+      body: RefreshIndicator(
+        color: AppColors.charcoalDark,
+        backgroundColor: Colors.white,
+        edgeOffset: MediaQuery.viewPaddingOf(context).top,
+        onRefresh: () => provider.refresh(),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 36),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header Kuning Emas + Pil Bulan Gelap + 2 Kartu Ringkasan (Total Bulan Ini & Rata-rata/Hari)
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Positioned(
+                          top: -1000,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.goldenYellow,
+                              borderRadius: BorderRadius.vertical(
+                                bottom: Radius.circular(24),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                          child: SafeArea(
               bottom: false,
               child: Column(
                 children: [
@@ -97,6 +124,8 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
           ),
+                      ],
+                    ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Column(
@@ -343,7 +372,12 @@ class _StatsScreenState extends State<StatsScreen> {
               ],
             ),
           ),
-        ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../widgets/keyboard_inset_padding.dart';
 import '../widgets/payocatet_brand.dart';
 import '../widgets/transaction_form_sheet.dart';
 import '../widgets/transaction_tile.dart';
@@ -74,11 +75,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final netAmount = provider.filteredNetAmount;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: RefreshIndicator(
         color: AppColors.charcoalDark,
-        backgroundColor: AppColors.goldenYellow,
+        backgroundColor: Colors.white,
+        edgeOffset: MediaQuery.viewPaddingOf(context).top,
         onRefresh: () => provider.refresh(),
         child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -88,10 +92,19 @@ class _ActivityScreenState extends State<ActivityScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    color: AppColors.goldenYellow,
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: SafeArea(
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Positioned(
+                        top: -1000,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: ColoredBox(color: AppColors.goldenYellow),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: SafeArea(
                       bottom: false,
                       child: Column(
                         children: [
@@ -232,6 +245,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         ],
                       ),
                     ),
+                  ),
+                    ],
                   ),
                   // Strip Ringkasan Periode & Total Bersih (gaya referensi: Bulan Ini  -Rp543.000 >)
                   Material(
@@ -509,6 +524,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   },
                 ),
               ),
+            const SliverToBoxAdapter(child: KeyboardInsetSpacer()),
           ],
         ),
       ),
@@ -670,7 +686,7 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

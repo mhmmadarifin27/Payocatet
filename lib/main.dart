@@ -35,7 +35,10 @@ class MainApp extends StatelessWidget {
   final bool useCloudAuth;
   final bool showSplash;
 
-  ThemeData _buildTheme(Brightness brightness) {
+  static final ThemeData _lightTheme = _buildTheme(Brightness.light);
+  static final ThemeData _darkTheme = _buildTheme(Brightness.dark);
+
+  static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final baseScheme = ColorScheme.fromSeed(
       seedColor: AppColors.goldenYellow,
@@ -166,26 +169,34 @@ class MainApp extends StatelessWidget {
           create: (_) => FinanceProvider(repository: effectiveRepository),
         ),
       ],
-      child: Consumer2<ThemeProvider, AuthProvider>(
-        builder: (context, themeProvider, authProvider, _) {
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, _) {
           return MaterialApp(
             title: 'PayoCatet',
             debugShowCheckedModeBanner: false,
-            theme: _buildTheme(Brightness.light),
-            darkTheme: _buildTheme(Brightness.dark),
+            theme: _lightTheme,
+            darkTheme: _darkTheme,
             themeMode: themeProvider.themeMode,
-            home: SplashGate(
-              enabled: showSplash,
-              onSplashStart: () {
-                if (authProvider.isAuthenticated) {
-                  context.read<FinanceProvider>().ensureInitialized();
-                }
+            home: Selector<AuthProvider, ({bool isAuth, String? userId})>(
+              selector: (_, auth) => (
+                isAuth: auth.isAuthenticated,
+                userId: auth.user?.id,
+              ),
+              builder: (context, authState, _) {
+                return SplashGate(
+                  enabled: showSplash,
+                  onSplashStart: () {
+                    if (authState.isAuth) {
+                      context.read<FinanceProvider>().ensureInitialized();
+                    }
+                  },
+                  child: authState.isAuth
+                      ? MainNavigation(
+                          key: ValueKey(authState.userId ?? 'local'),
+                        )
+                      : const AuthScreen(),
+                );
               },
-              child: authProvider.isAuthenticated
-                  ? MainNavigation(
-                      key: ValueKey(authProvider.user?.id ?? 'local'),
-                    )
-                  : const AuthScreen(),
             ),
           );
         },

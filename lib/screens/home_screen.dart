@@ -102,9 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
         provider.monthTransactions.length - previewTxs.length;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: RefreshIndicator(
         color: AppColors.charcoalDark,
-        backgroundColor: AppColors.goldenYellow,
+        backgroundColor: Colors.white,
+        edgeOffset: MediaQuery.viewPaddingOf(context).top,
         onRefresh: () => _handleRefresh(provider),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -114,13 +116,19 @@ class _HomeScreenState extends State<HomeScreen> {
             // Header Kuning Emas + Grid 8 Kategori Mengambang
             SliverToBoxAdapter(
               child: Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    height: 248,
-                    decoration: const BoxDecoration(
-                      color: AppColors.goldenYellow,
-                      borderRadius: BorderRadius.vertical(
-                        bottom: Radius.circular(28),
+                  const Positioned(
+                    top: -1000,
+                    left: 0,
+                    right: 0,
+                    height: 1248,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.goldenYellow,
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(28),
+                        ),
                       ),
                     ),
                   ),

@@ -104,6 +104,68 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<({bool success, String? error})> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (currentPassword.isEmpty) {
+      return (success: false, error: 'Masukkan kata sandi saat ini.');
+    }
+    if (newPassword.length < 6) {
+      return (success: false, error: 'Kata sandi baru minimal 6 karakter.');
+    }
+    if (newPassword == currentPassword) {
+      return (
+        success: false,
+        error: 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+      );
+    }
+
+    if (!isCloudEnabled) {
+      return (success: true, error: null);
+    }
+
+    final currentEmail = email.trim();
+    if (currentEmail.isEmpty) {
+      return (
+        success: false,
+        error: 'Sesi akun tidak ditemukan. Silakan masuk kembali.',
+      );
+    }
+
+    try {
+      final auth = Supabase.instance.client.auth;
+      // 1. Verifikasi kata sandi saat ini sebelum mengizinkan perubahan
+      await auth.signInWithPassword(
+        email: currentEmail,
+        password: currentPassword,
+      );
+
+      // 2. Perbarui kata sandi akun di Supabase Auth
+      await auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      return (success: true, error: null);
+    } on AuthException catch (e) {
+      final lower = e.message.toLowerCase();
+      if (lower.contains('invalid login credentials')) {
+        return (
+          success: false,
+          error: 'Kata sandi saat ini salah. Periksa kembali lalu coba lagi.',
+        );
+      }
+      if (lower.contains('same') || lower.contains('different from the old')) {
+        return (
+          success: false,
+          error: 'Kata sandi baru harus berbeda dari kata sandi sebelumnya.',
+        );
+      }
+      return (success: false, error: _mapAuthError(e.message));
+    } catch (e) {
+      return (success: false, error: _mapGenericError(e));
+    }
+  }
+
   Future<void> signOut() async {
     if (!isCloudEnabled) return;
     _setBusy(true);

@@ -8,6 +8,7 @@ import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../repositories/finance_repository.dart';
 import '../widgets/category_icon_badge.dart';
+import '../widgets/keyboard_inset_padding.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -174,6 +175,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         _selectedIconGroupIndex.clamp(0, iconGroups.length - 1)];
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Kelola Kategori'),
         centerTitle: true,
@@ -189,6 +191,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       ),
       body: ListView(
         controller: _scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
           // Toggle Pengeluaran / Pemasukan
@@ -581,6 +584,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               );
             }),
           ],
+          const KeyboardInsetSpacer(),
         ],
       ),
     );

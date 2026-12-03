@@ -9,6 +9,7 @@ import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import 'category_icon_badge.dart';
+import 'keyboard_inset_padding.dart';
 
 enum _KeypadMode { amount, note }
 
@@ -27,10 +28,12 @@ Future<void> showTransactionFormSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
-    builder: (_) => TransactionFormSheet(
-      initialTransaction: initialTransaction,
-      initialType: initialTransaction?.type ?? initialType,
-      initialCategoryId: initialTransaction?.categoryId ?? initialCategoryId,
+    builder: (_) => KeyboardInsetPadding(
+      child: TransactionFormSheet(
+        initialTransaction: initialTransaction,
+        initialType: initialTransaction?.type ?? initialType,
+        initialCategoryId: initialTransaction?.categoryId ?? initialCategoryId,
+      ),
     ),
   );
 }
@@ -546,13 +549,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     final isAmountMode = _keypadMode == _KeypadMode.amount;
     final isNoteMode = _keypadMode == _KeypadMode.note;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
-        ),
-        child: Form(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+      ),
+      child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1098,23 +1099,22 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                 foregroundColor: AppColors.goldenYellow,
                               ),
                               icon: const Icon(Icons.check_rounded, size: 18),
-                              label: Text(
-                                _isEditing
-                                    ? 'Simpan Perubahan'
-                                    : 'Simpan ${_type.label}',
+                                label: Text(
+                                  _isEditing
+                                      ? 'Simpan Perubahan'
+                                      : 'Simpan ${_type.label}',
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
     );
   }
 

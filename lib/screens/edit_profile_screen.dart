@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
 import '../models/user_profile.dart';
+import '../widgets/keyboard_inset_padding.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({
@@ -243,6 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final hasPhoto = _photoBytes != null && _photoBytes!.isNotEmpty;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Edit Profil'),
         centerTitle: true,
@@ -313,12 +315,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           alignment: Alignment.center,
                           child: hasPhoto
                               ? null
-                              : Text(
-                                  _previewInitials(),
-                                  style:
-                                      theme.textTheme.headlineMedium?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
+                              : ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _nameController,
+                                  builder: (_, _, _) => Text(
+                                    _previewInitials(),
+                                    style: theme.textTheme.headlineMedium
+                                        ?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                         ),
@@ -411,7 +416,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Nama Lengkap',
                     prefixIcon: Icon(Icons.person_outline_rounded),
@@ -501,6 +505,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                 ),
+                const KeyboardInsetSpacer(),
               ],
             ),
           ),
