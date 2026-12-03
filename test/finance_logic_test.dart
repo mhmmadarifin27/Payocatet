@@ -163,6 +163,19 @@ void main() {
           .firstWhere((c) => c.id == DefaultCategories.expFoodId);
       expect(restored.isArchived, isFalse);
     });
+
+    test('kategori default Pengeluaran dan Pemasukan sama banyak (12 & 12) dan Lainnya di akhir', () {
+      final defaults = DefaultCategories.createDefaults();
+      final expenses =
+          defaults.where((c) => c.type == TransactionType.expense).toList();
+      final incomes =
+          defaults.where((c) => c.type == TransactionType.income).toList();
+
+      expect(expenses.length, 12);
+      expect(incomes.length, 12);
+      expect(expenses.last.name, 'Lainnya');
+      expect(incomes.last.name, 'Pemasukan Lainnya');
+    });
   });
 
   group('Savings Goals (Tabungan)', () {

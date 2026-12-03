@@ -225,43 +225,55 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          // 4 Aksi Cepat: Catat, Rutin, Kategori, Tabungan
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _QuickActionButton(
-                                icon: Icons.add_box_outlined,
-                                label: 'Catat',
-                                onTap: () => showTransactionFormSheet(context),
-                              ),
-                              _QuickActionButton(
-                                icon: Icons.autorenew_rounded,
-                                label: 'Rutin',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const RecurringScreen(),
+                          // 4 Aksi Cepat: Catat, Rutin, Kategori, Tabungan (sejajar 4 kolom dengan kartu di bawahnya)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _QuickActionButton(
+                                    icon: Icons.add_box_outlined,
+                                    label: 'Catat',
+                                    onTap: () =>
+                                        showTransactionFormSheet(context),
                                   ),
                                 ),
-                              ),
-                              _QuickActionButton(
-                                icon: Icons.grid_view_rounded,
-                                label: 'Kategori',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const CategoriesScreen(),
+                                Expanded(
+                                  child: _QuickActionButton(
+                                    icon: Icons.autorenew_rounded,
+                                    label: 'Rutin',
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const RecurringScreen(),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              _QuickActionButton(
-                                icon: Icons.savings_outlined,
-                                label: 'Tabungan',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const SavingsScreen(),
+                                Expanded(
+                                  child: _QuickActionButton(
+                                    icon: Icons.grid_view_rounded,
+                                    label: 'Kategori',
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const CategoriesScreen(),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                                Expanded(
+                                  child: _QuickActionButton(
+                                    icon: Icons.savings_outlined,
+                                    label: 'Tabungan',
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const SavingsScreen(),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 16),
                           // Kartu Putih Mengambang: Grid 8 Tombol (7 kategori aktif + Lihat Semua)
@@ -575,16 +587,17 @@ class _QuickActionButton extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
-      child: SizedBox(
-        width: 72,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 46,
-              height: 46,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: AppColors.charcoalDark.withValues(alpha: 0.8),
                   width: 1.4,
@@ -592,9 +605,12 @@ class _QuickActionButton extends StatelessWidget {
               ),
               child: Icon(icon, size: 22, color: AppColors.charcoalDark),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 6),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

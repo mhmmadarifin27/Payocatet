@@ -102,7 +102,7 @@ BEGIN
 
   INSERT INTO public.categories (user_id, name, type, icon_key, color_hex)
   VALUES
-    -- 8 Kategori Pengeluaran
+    -- 12 Kategori Pengeluaran
     (NEW.id, 'Makan & Minum', 'expense', 'restaurant', '#EF4444'),
     (NEW.id, 'Ngopi & Jajan', 'expense', 'local_cafe', '#F59E0B'),
     (NEW.id, 'Transportasi', 'expense', 'directions_car', '#3B82F6'),
@@ -110,11 +110,23 @@ BEGIN
     (NEW.id, 'Tagihan & Pulsa', 'expense', 'receipt_long', '#8B5CF6'),
     (NEW.id, 'Hiburan', 'expense', 'movie', '#10B981'),
     (NEW.id, 'Kesehatan', 'expense', 'medical_services', '#14B8A6'),
+    (NEW.id, 'Pendidikan', 'expense', 'emoji:📚', '#4F46E5'),
+    (NEW.id, 'Bensin & Parkir', 'expense', 'emoji:⛽', '#F97316'),
+    (NEW.id, 'Perawatan Diri', 'expense', 'emoji:🧴', '#EC4899'),
+    (NEW.id, 'Sedekah & Hadiah', 'expense', 'emoji:🎁', '#84CC16'),
     (NEW.id, 'Lainnya', 'expense', 'more_horiz', '#64748B'),
-    -- 4 Kategori Pemasukan
+    -- 12 Kategori Pemasukan
     (NEW.id, 'Gaji / Uang Saku', 'income', 'payments', '#10B981'),
     (NEW.id, 'Freelance / Usaha', 'income', 'work', '#0EA5E9'),
     (NEW.id, 'Bonus / Hadiah', 'income', 'card_giftcard', '#8B5CF6'),
+    (NEW.id, 'Uang Harian', 'income', 'emoji:💵', '#F5B800'),
+    (NEW.id, 'Jualan', 'income', 'emoji:🏪', '#F97316'),
+    (NEW.id, 'Investasi', 'income', 'emoji:📈', '#14B8A6'),
+    (NEW.id, 'Cashback', 'income', 'emoji:🪙', '#3B82F6'),
+    (NEW.id, 'Beasiswa', 'income', 'emoji:🎓', '#4F46E5'),
+    (NEW.id, 'THR / Angpao', 'income', 'emoji:🧧', '#EF4444'),
+    (NEW.id, 'Refund', 'income', 'emoji:🔄', '#0EA5E9'),
+    (NEW.id, 'Tabungan Cair', 'income', 'emoji:🏦', '#10B981'),
     (NEW.id, 'Pemasukan Lainnya', 'income', 'savings', '#64748B');
 
   RETURN NEW;

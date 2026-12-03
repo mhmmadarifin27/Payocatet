@@ -452,6 +452,20 @@ void main() {
       await tester.tap(find.text('CATAT'));
       await tester.pumpAndSettle();
 
+      // Halaman 1 kategori pengeluaran menampilkan 8 kategori spesifik (tanpa Lainnya di halaman 1)
+      expect(find.text('Pendidikan'), findsOneWidget);
+      expect(find.text('Lainnya'), findsNothing);
+
+      // Geser ke samping (halaman 2) -> menampilkan kategori tambahan & Lainnya di akhir
+      await tester.drag(find.byType(PageView), const Offset(-350, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Bensin'), findsOneWidget);
+      expect(find.text('Lainnya'), findsOneWidget);
+
+      // Geser kembali ke halaman 1
+      await tester.drag(find.byType(PageView), const Offset(350, 0));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('1'));
       await tester.tap(find.text('5'));
       await tester.tap(find.text('000'));

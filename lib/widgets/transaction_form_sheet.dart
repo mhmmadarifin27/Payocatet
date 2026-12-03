@@ -55,6 +55,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _noteFocusNode = FocusNode();
   final _amountFocusNode = FocusNode();
+  late final PageController _categoryPageController;
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
 
@@ -62,12 +63,15 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   late DateTime _selectedDate;
   late String _paymentMethod;
   String? _selectedCategoryId;
+  int _categoryPage = 0;
   bool _isSaving = false;
   bool _keypadExpanded = true;
   _KeypadMode _keypadMode = _KeypadMode.amount;
   bool _isShiftOn = true;
   bool _isSymbolLayer = false;
   String? _amountError;
+
+  static const int _categoriesPerPage = 8;
 
   // State kalkulator bawaan (mendukung +, -, ×, ÷)
   int? _leftOperand;
@@ -116,6 +120,14 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     _noteController = TextEditingController(text: tx?.note ?? '');
     _isShiftOn = _noteController.text.isEmpty;
 
+    final initialCats =
+        context.read<FinanceProvider>().activeCategories(type: _type);
+    final selectedIdx = _selectedCategoryId != null
+        ? initialCats.indexWhere((c) => c.id == _selectedCategoryId)
+        : -1;
+    _categoryPage = selectedIdx >= 0 ? selectedIdx ~/ _categoriesPerPage : 0;
+    _categoryPageController = PageController(initialPage: _categoryPage);
+
     _noteFocusNode.addListener(() {
       if (_noteFocusNode.hasFocus && mounted) {
         setState(() {
@@ -137,11 +149,19 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
   @override
   void dispose() {
+    _categoryPageController.dispose();
     _noteFocusNode.dispose();
     _amountFocusNode.dispose();
     _amountController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  String _shortCategoryLabel(CategoryModel cat) {
+    final lower = cat.name.trim().toLowerCase();
+    if (lower == 'pemasukan lainnya') return 'Lainnya';
+    if (lower == 'uang harian') return 'Uang Harian';
+    return cat.name.split(' ').first;
   }
 
   // --- Logika Kalkulator ---
@@ -581,77 +601,174 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                 provider.activeCategories(type: nextType);
                             _selectedCategoryId =
                                 nextCats.isNotEmpty ? nextCats.first.id : null;
+                            _categoryPage = 0;
                           });
+                          if (_categoryPageController.hasClients) {
+                            _categoryPageController.jumpToPage(0);
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          const spacing = 8.0;
-                          final itemWidth =
-                              (constraints.maxWidth - (spacing * 3)) / 4;
-                          return Wrap(
-                            spacing: spacing,
-                            runSpacing: 8,
-                            children: displayCategories.map((cat) {
-                              final isSelected = cat.id == _selectedCategoryId;
-                              final shortLabel = cat.name.split(' ').first;
-                              return SizedBox(
-                                width: itemWidth,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(14),
-                                  onTap: () => setState(
-                                    () => _selectedCategoryId = cat.id,
-                                  ),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppColors.goldenYellow
-                                          : colorScheme.surfaceContainerLow,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? AppColors.charcoalDark
-                                            : colorScheme.outlineVariant
-                                                .withValues(alpha: 0.55),
-                                        width: isSelected ? 1.8 : 1,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        CategoryIconBadge(
-                                          iconKey: cat.iconKey,
-                                          color: cat.color,
-                                          size: 36,
-                                          showShadow: false,
-                                        ),
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          shortLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                            fontWeight: isSelected
-                                                ? FontWeight.w800
-                                                : FontWeight.w600,
-                                            color: isSelected
-                                                ? AppColors.charcoalDark
-                                                : null,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                      // Grid Kategori 8 item per halaman (4x2) yang bisa digeser ke samping
+                      Builder(
+                        builder: (context) {
+                          final pageCount = displayCategories.isEmpty
+                              ? 1
+                              : ((displayCategories.length - 1) ~/
+                                      _categoriesPerPage) +
+                                  1;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: 158,
+                                child: PageView.builder(
+                                  controller: _categoryPageController,
+                                  itemCount: pageCount,
+                                  onPageChanged: (page) =>
+                                      setState(() => _categoryPage = page),
+                                  itemBuilder: (context, pageIndex) {
+                                    final start =
+                                        pageIndex * _categoriesPerPage;
+                                    final end = (start + _categoriesPerPage)
+                                        .clamp(0, displayCategories.length);
+                                    final pageItems =
+                                        displayCategories.sublist(start, end);
+
+                                    return LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        const spacing = 8.0;
+                                        final itemWidth =
+                                            (constraints.maxWidth -
+                                                    (spacing * 3)) /
+                                                4;
+                                        return Wrap(
+                                          spacing: spacing,
+                                          runSpacing: 8,
+                                          children: pageItems.map((cat) {
+                                            final isSelected =
+                                                cat.id == _selectedCategoryId;
+                                            final shortLabel =
+                                                _shortCategoryLabel(cat);
+                                            return SizedBox(
+                                              width: itemWidth,
+                                              height: 74,
+                                              child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                onTap: () => setState(
+                                                  () => _selectedCategoryId =
+                                                      cat.id,
+                                                ),
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 7,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: isSelected
+                                                        ? AppColors.goldenYellow
+                                                        : colorScheme
+                                                            .surfaceContainerLow,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      14,
+                                                    ),
+                                                    border: Border.all(
+                                                      color: isSelected
+                                                          ? AppColors
+                                                              .charcoalDark
+                                                          : colorScheme
+                                                              .outlineVariant
+                                                              .withValues(
+                                                                alpha: 0.55,
+                                                              ),
+                                                      width:
+                                                          isSelected ? 1.8 : 1,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      CategoryIconBadge(
+                                                        iconKey: cat.iconKey,
+                                                        color: cat.color,
+                                                        size: 36,
+                                                        showShadow: false,
+                                                      ),
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        shortLabel,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style: theme.textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                          fontWeight: isSelected
+                                                              ? FontWeight.w800
+                                                              : FontWeight.w600,
+                                                          color: isSelected
+                                                              ? AppColors
+                                                                  .charcoalDark
+                                                              : null,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          }).toList(),
+                                        );
+                                      },
+                                    );
+                                  },
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                              if (pageCount > 1) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: List.generate(pageCount, (i) {
+                                    final active = i == _categoryPage;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        _categoryPageController.animateToPage(
+                                          i,
+                                          duration:
+                                              const Duration(milliseconds: 220),
+                                          curve: Curves.easeOutCubic,
+                                        );
+                                      },
+                                      child: AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 3.5,
+                                        ),
+                                        width: active ? 18 : 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: active
+                                              ? (isDark
+                                                  ? AppColors.goldenYellow
+                                                  : AppColors.charcoalDark)
+                                              : colorScheme.outlineVariant,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ],
+                            ],
                           );
                         },
                       ),

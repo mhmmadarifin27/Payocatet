@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/constants/default_categories.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/recurring_date_helper.dart';
 import '../models/category_model.dart';
@@ -201,8 +202,8 @@ class FinanceProvider extends ChangeNotifier {
   int get todayExpense => _cachedTodayExpense;
 
   void _rebuildCategoriesIndex(List<CategoryModel> categories) {
-    _categories = categories;
-    _categoryMap = {for (final c in categories) c.id: c};
+    _categories = DefaultCategories.sortWithOtherLast(categories);
+    _categoryMap = {for (final c in _categories) c.id: c};
     _cachedGroups = null;
   }
 

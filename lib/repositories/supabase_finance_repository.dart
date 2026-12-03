@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/default_categories.dart';
@@ -64,38 +65,56 @@ class SupabaseFinanceRepository implements FinanceRepository {
           .toList();
     }
 
-    // Backfill otomatis kategori "Kesehatan" sekali saja untuk akun lama
-    // yang masih memiliki tepat 7 kategori pengeluaran bawaan versi awal.
-    final hasHealth = list.any(
-      (c) =>
-          c.iconKey == 'medical_services' ||
-          c.name.trim().toLowerCase() == 'kesehatan',
-    );
-    final expenseCats =
-        list.where((c) => c.type.dbValue == 'expense').toList(growable: false);
-    final hasLegacySeven = expenseCats.length == 7 &&
-        expenseCats.any((c) => c.iconKey == 'more_horiz');
-    if (!hasHealth && hasLegacySeven) {
-      try {
-        final insertedHealth = await _client
-            .from('categories')
-            .insert({
-              'user_id': _userId,
-              'name': 'Kesehatan',
-              'type': 'expense',
-              'icon_key': 'medical_services',
-              'color_hex': '#14B8A6',
-              'is_archived': false,
-            })
-            .select()
-            .single();
-        list.add(CategoryModel.fromJson(insertedHealth));
-      } catch (_) {
-        // Tetap tampilkan kategori yang ada jika insert gagal
+    // Backfill otomatis sekali jalan untuk akun lama agar memiliki
+    // 12 kategori Pengeluaran & 12 kategori Pemasukan bawaan yang lengkap.
+    final seedKey = 'payocatet_cat_defaults_v2_$_userId';
+    var alreadySeededV2 = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      alreadySeededV2 = prefs.getBool(seedKey) ?? false;
+    } catch (_) {}
+
+    if (!alreadySeededV2) {
+      final existingKeys = list
+          .map((c) => '${c.type.dbValue}:${c.name.trim().toLowerCase()}')
+          .toSet();
+      final missingPayload = <Map<String, dynamic>>[];
+      for (final def in DefaultCategories.createDefaults()) {
+        final key = '${def.type.dbValue}:${def.name.trim().toLowerCase()}';
+        if (!existingKeys.contains(key)) {
+          missingPayload.add({
+            'user_id': _userId,
+            'name': def.name,
+            'type': def.type.dbValue,
+            'icon_key': def.iconKey,
+            'color_hex': def.colorHex,
+            'is_archived': false,
+          });
+        }
       }
+
+      if (missingPayload.isNotEmpty) {
+        try {
+          final insertedMissing = await _client
+              .from('categories')
+              .insert(missingPayload)
+              .select();
+          list.addAll(
+            (insertedMissing as List)
+                .map((e) => CategoryModel.fromJson(e as Map<String, dynamic>)),
+          );
+        } catch (_) {
+          // Tetap tampilkan kategori yang ada bila insert gagal
+        }
+      }
+
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(seedKey, true);
+      } catch (_) {}
     }
 
-    return list;
+    return DefaultCategories.sortWithOtherLast(list);
   }
 
   @override
