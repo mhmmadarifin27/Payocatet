@@ -15,11 +15,13 @@ class SplashGate extends StatefulWidget {
     required this.child,
     this.enabled = true,
     this.splashDuration = const Duration(milliseconds: 2700),
+    this.onSplashStart,
   });
 
   final Widget child;
   final bool enabled;
   final Duration splashDuration;
+  final VoidCallback? onSplashStart;
 
   @override
   State<SplashGate> createState() => _SplashGateState();
@@ -27,6 +29,16 @@ class SplashGate extends StatefulWidget {
 
 class _SplashGateState extends State<SplashGate> {
   late bool _splashFinished = !widget.enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_splashFinished && widget.onSplashStart != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onSplashStart?.call();
+      });
+    }
+  }
 
   void _handleSplashFinished() {
     if (!mounted || _splashFinished) return;

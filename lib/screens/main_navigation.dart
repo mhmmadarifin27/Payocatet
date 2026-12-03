@@ -53,7 +53,7 @@ class _MainNavigationState extends State<MainNavigation> {
           email: auth.email,
         );
       }
-      final generated = await finance.initialize();
+      final generated = await finance.ensureInitialized();
       if (generated > 0 && mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()

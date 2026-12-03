@@ -176,6 +176,11 @@ class MainApp extends StatelessWidget {
             themeMode: themeProvider.themeMode,
             home: SplashGate(
               enabled: showSplash,
+              onSplashStart: () {
+                if (authProvider.isAuthenticated) {
+                  context.read<FinanceProvider>().ensureInitialized();
+                }
+              },
               child: authProvider.isAuthenticated
                   ? MainNavigation(
                       key: ValueKey(authProvider.user?.id ?? 'local'),

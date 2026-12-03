@@ -30,6 +30,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     final rows = await _client
         .from('categories')
         .select()
+        .eq('user_id', _userId)
         .order('created_at', ascending: true);
 
     final list = (rows as List)
@@ -162,6 +163,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     final rows = await _client
         .from('transactions')
         .select()
+        .eq('user_id', _userId)
         .gte('date', startDate)
         .lte('date', endDate)
         .order('date', ascending: false)
@@ -208,6 +210,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     final rows = await _client
         .from('recurring_transactions')
         .select()
+        .eq('user_id', _userId)
         .order('next_run_date', ascending: true);
 
     return (rows as List)
