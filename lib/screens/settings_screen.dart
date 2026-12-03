@@ -185,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     children: [
                       const Text(
-                        'Saya',
+                        'Profil',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,

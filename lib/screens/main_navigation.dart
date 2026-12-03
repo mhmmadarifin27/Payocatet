@@ -142,7 +142,7 @@ class _MainNavigationState extends State<MainNavigation> {
                       child: _NavTabButton(
                         icon: Icons.person_outline_rounded,
                         activeIcon: Icons.person_rounded,
-                        label: 'Saya',
+                        label: 'Profil',
                         isSelected: _currentIndex == 3,
                         onTap: () => _selectTab(3),
                       ),

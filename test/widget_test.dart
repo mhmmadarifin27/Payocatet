@@ -123,8 +123,8 @@ void main() {
     );
     expect(breakdownTitle, findsOneWidget);
 
-    // Pindah ke Saya (Pengaturan)
-    await tester.tap(find.text('Saya'));
+    // Pindah ke Profil (Pengaturan)
+    await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Target Tabungan'), findsOneWidget);
     expect(find.text('Budget Bulanan'), findsNothing);
@@ -528,8 +528,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // 3. Uji tab Saya bebas teks Supabase & Edit Profil punya Ubah Foto Profil
-      await tester.tap(find.text('Saya'));
+      // 3. Uji tab Profil bebas teks Supabase & Edit Profil punya Ubah Foto Profil
+      await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Supabase'), findsNothing);
 
