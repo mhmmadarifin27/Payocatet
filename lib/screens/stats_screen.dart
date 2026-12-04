@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/utils/formatters.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
@@ -23,7 +24,9 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
     final breakdown = provider.categoryBreakdown(_selectedType);
     final selectedTotal = _selectedType == TransactionType.expense
@@ -56,15 +59,15 @@ class _StatsScreenState extends State<StatsScreen> {
                     Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        const Positioned(
+                        Positioned(
                           top: -1000,
                           left: 0,
                           right: 0,
                           bottom: 0,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: AppColors.goldenYellow,
-                              borderRadius: BorderRadius.vertical(
+                              color: accent.primary,
+                              borderRadius: const BorderRadius.vertical(
                                 bottom: Radius.circular(24),
                               ),
                             ),
@@ -79,12 +82,12 @@ class _StatsScreenState extends State<StatsScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Text(
+                      Text(
                         'Statistik',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.charcoalDark,
+                          color: accent.onPrimary,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -179,10 +182,10 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                     child: Column(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.donut_large_rounded,
                           size: 54,
-                          color: AppColors.goldenYellowDeep,
+                          color: accent.adaptiveAccent(isDark),
                         ),
                         const SizedBox(height: 12),
                         Text(

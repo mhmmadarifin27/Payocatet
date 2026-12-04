@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/utils/formatters.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
@@ -43,6 +44,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
     }
+  }
+
+  Future<void> _openThemeColorPicker(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => const _ThemePaletteSheet(),
+    );
   }
 
   Future<void> _openChangePasswordSheet(BuildContext context) async {
@@ -133,6 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final finance = context.watch<FinanceProvider>();
     final themeProvider = context.watch<ThemeProvider>();
     final authProvider = context.watch<AuthProvider>();
@@ -160,19 +175,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header Kuning Emas Melengkung + Kartu Profil Mengambang (Layar 8 PDF)
+                    // Header Warna Tema Melengkung + Kartu Profil Mengambang
                     Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        const Positioned(
+                        Positioned(
                           top: -1000,
                           left: 0,
                           right: 0,
                           height: 1158,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: AppColors.goldenYellow,
-                              borderRadius: BorderRadius.vertical(
+                              color: accent.primary,
+                              borderRadius: const BorderRadius.vertical(
                                 bottom: Radius.circular(28),
                               ),
                             ),
@@ -181,18 +196,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SafeArea(
                 bottom: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Column(
                     children: [
-                      const Text(
-                        'Profil',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.charcoalDark,
-                        ),
+                      Row(
+                        children: [
+                          const SizedBox(width: 40),
+                          Expanded(
+                            child: Text(
+                              'Profil',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: accent.onPrimary,
+                              ),
+                            ),
+                          ),
+                          Tooltip(
+                            message: 'Ganti Warna Tema',
+                            child: Material(
+                              color: accent.headerActionBg,
+                              shape: CircleBorder(
+                                side: BorderSide(
+                                  color: accent.headerActionBorder,
+                                  width: 1.3,
+                                ),
+                              ),
+                              child: InkWell(
+                                key: const ValueKey('theme_paint_button'),
+                                customBorder: const CircleBorder(),
+                                onTap: () => _openThemeColorPicker(context),
+                                child: SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: Icon(
+                                    Icons.format_paint_rounded,
+                                    size: 20,
+                                    color: accent.onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -239,7 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 )
                                               : null,
                                           border: Border.all(
-                                            color: AppColors.goldenYellow,
+                                            color: accent.primary,
                                             width: 2,
                                           ),
                                         ),
@@ -248,8 +297,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             ? null
                                             : Text(
                                                 profile.initials,
-                                                style: const TextStyle(
-                                                  color: AppColors.goldenYellow,
+                                                style: TextStyle(
+                                                  color: accent.onCharcoal,
                                                   fontSize: 22,
                                                   fontWeight: FontWeight.w900,
                                                 ),
@@ -262,7 +311,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           width: 22,
                                           height: 22,
                                           decoration: BoxDecoration(
-                                            color: AppColors.goldenYellow,
+                                            color: accent.primary,
                                             shape: BoxShape.circle,
                                             border: Border.all(
                                               color: colorScheme
@@ -270,10 +319,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                               width: 2,
                                             ),
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.camera_alt_rounded,
                                             size: 11,
-                                            color: AppColors.charcoalDark,
+                                            color: accent.onPrimary,
                                           ),
                                         ),
                                       ),
@@ -388,6 +437,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const RecurringScreen(),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colorScheme),
+                      InkWell(
+                        onTap: () => _openThemeColorPicker(context),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: themeProvider.palette.primary,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  Icons.format_paint_rounded,
+                                  size: 18,
+                                  color: themeProvider.palette.onPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Warna Tema',
+                                      style: theme.textTheme.bodyLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      themeProvider.palette.name,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final c
+                                      in themeProvider.palette.shades.take(3))
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      margin: const EdgeInsets.only(left: 3),
+                                      decoration: BoxDecoration(
+                                        color: c,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: colorScheme.outlineVariant
+                                              .withValues(alpha: 0.6),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: colorScheme.onSurfaceVariant,
+                                size: 22,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -627,6 +749,241 @@ class _SettingsRow extends StatelessWidget {
               size: 22,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet pemilih 6 palet warna tema bergaya kartu swatch berlapis.
+class _ThemePaletteSheet extends StatelessWidget {
+  const _ThemePaletteSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final themeProvider = context.watch<ThemeProvider>();
+    final selectedId = themeProvider.palette.id;
+    final accent = context.accent;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accent.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.format_paint_rounded,
+                    size: 20,
+                    color: accent.onPrimary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pilih Warna Tema',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        'Sentuh warna untuk langsung menerapkan',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: AppThemePalette.all.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 132,
+              ),
+              itemBuilder: (context, index) {
+                final palette = AppThemePalette.all[index];
+                final isSelected = palette.id == selectedId;
+                return _ThemeSwatchCard(
+                  palette: palette,
+                  isSelected: isSelected,
+                  onTap: () => themeProvider.setPalette(palette),
+                );
+              },
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Selesai'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatchCard extends StatelessWidget {
+  const _ThemeSwatchCard({
+    required this.palette,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final AppThemePalette palette;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
+
+    return GestureDetector(
+      key: ValueKey('theme_swatch_${palette.id}'),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected
+                ? (isDark ? Colors.white : AppColors.charcoalDark)
+                : colorScheme.outlineVariant.withValues(alpha: 0.45),
+            width: isSelected ? 2.6 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: palette.primary.withValues(
+                alpha: isSelected ? 0.34 : 0.14,
+              ),
+              blurRadius: isSelected ? 14 : 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15.5),
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 5 gradasi pita warna bertingkat seperti palet swatch referensi
+                  Expanded(
+                    flex: 56,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final shade in palette.shades)
+                          Expanded(child: ColoredBox(color: shade)),
+                      ],
+                    ),
+                  ),
+                  // Blok warna utama + kode hex + nama tema
+                  Expanded(
+                    flex: 44,
+                    child: Container(
+                      color: palette.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '#${palette.hexLabel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.3,
+                              color: palette.onPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            palette.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: palette.onPrimary.withValues(alpha: 0.86),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (isSelected)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: AppColors.charcoalDark,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.6),
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

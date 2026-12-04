@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:flutter_application_1/core/constants/app_theme_palette.dart';
 import 'package:flutter_application_1/core/constants/default_categories.dart';
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/models/transaction_model.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_application_1/providers/auth_provider.dart';
 import 'package:flutter_application_1/repositories/local_finance_repository.dart';
 import 'package:flutter_application_1/screens/auth_screen.dart';
 import 'package:flutter_application_1/screens/splash_screen.dart';
+import 'package:flutter_application_1/widgets/payocatet_brand.dart';
 
 void main() {
   testWidgets('Beranda Super-App PayoCatet tampil rapi dan input via CATAT berhasil', (
@@ -40,7 +42,8 @@ void main() {
     expect(find.text('Hiburan'), findsOneWidget);
     expect(find.text('Kesehatan'), findsOneWidget);
     expect(find.text('Lainnya'), findsNothing);
-    expect(find.text('Lihat Semua'), findsNWidgets(2));
+    expect(find.text('Lihat Semua'), findsOneWidget);
+    expect(find.byType(DarkMonthPill), findsOneWidget);
 
     // Ketuk tombol bulat tengah CATAT
     await tester.tap(find.text('CATAT'));
@@ -574,6 +577,56 @@ void main() {
       await tester.tap(find.text('Simpan Kata Sandi'));
       await tester.pumpAndSettle();
       expect(find.text('Kata sandi berhasil diperbarui'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Tombol cat di Profil membuka 6 palet warna tema dan mengganti warna aplikasi secara langsung',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Buka tab Profil
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+
+      // Default adalah Kuning Emas (#F8BB31)
+      expect(find.text('Kuning Emas'), findsOneWidget);
+
+      // Ketuk tombol cat di pojok kanan atas Profil
+      await tester.tap(find.byKey(const ValueKey('theme_paint_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pilih Warna Tema'), findsOneWidget);
+      expect(find.text('#E24543'), findsOneWidget);
+      expect(find.text('#F8BB31'), findsOneWidget);
+      expect(find.text('#604F8C'), findsOneWidget);
+      expect(find.text('#FFA5BE'), findsOneWidget);
+      expect(find.text('#3E835A'), findsOneWidget);
+      expect(find.text('#86B1B1'), findsOneWidget);
+
+      // Ganti ke Ungu Royal (#604F8C)
+      await tester.tap(find.byKey(const ValueKey('theme_swatch_purple')));
+      await tester.pumpAndSettle();
+
+      // Tutup sheet pemilih warna
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+
+      // Pastikan label tema aktif dan ThemeExtension berubah ke Ungu Royal
+      expect(find.text('Ungu Royal'), findsOneWidget);
+      final scaffoldContext = tester.element(find.byType(Scaffold).last);
+      expect(
+        scaffoldContext.accent.primary,
+        AppThemePalette.royalPurple.primary,
+      );
+      expect(scaffoldContext.accent.onPrimary, Colors.white);
     },
   );
 }

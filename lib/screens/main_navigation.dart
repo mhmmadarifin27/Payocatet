@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
 import '../widgets/transaction_form_sheet.dart';
@@ -70,6 +71,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = context.accent;
     final barBg = isDark ? AppColors.darkSurface : Colors.white;
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
@@ -162,7 +164,7 @@ class _MainNavigationState extends State<MainNavigation> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: AppColors.goldenYellow,
+                          color: accent.primary,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: barBg,
@@ -170,17 +172,16 @@ class _MainNavigationState extends State<MainNavigation> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color:
-                                  AppColors.goldenYellow.withValues(alpha: 0.45),
+                              color: accent.primary.withValues(alpha: 0.45),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.edit_note_rounded,
                           size: 28,
-                          color: AppColors.charcoalDark,
+                          color: accent.onPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -190,9 +191,7 @@ class _MainNavigationState extends State<MainNavigation> {
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.4,
-                          color: isDark
-                              ? AppColors.goldenYellow
-                              : AppColors.charcoalDark,
+                          color: accent.adaptiveLabel(isDark),
                         ),
                       ),
                     ],
@@ -225,7 +224,8 @@ class _NavTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = isDark ? AppColors.goldenYellow : AppColors.charcoalDark;
+    final accent = context.accent;
+    final activeColor = accent.adaptiveLabel(isDark);
     final inactiveColor =
         isDark ? Colors.white.withValues(alpha: 0.5) : AppColors.mutedText;
 

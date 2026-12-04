@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../models/user_profile.dart';
 import '../widgets/keyboard_inset_padding.dart';
 
@@ -141,7 +142,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: AppColors.softCream,
+                      color: sheetContext.accent.soft,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -163,7 +164,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: AppColors.softCream,
+                      color: sheetContext.accent.soft,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -241,6 +242,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final hasPhoto = _photoBytes != null && _photoBytes!.isNotEmpty;
 
     return Scaffold(
@@ -252,7 +254,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           TextButton(
             onPressed: _saveProfile,
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.charcoalDark,
+              foregroundColor: accent.onPrimary,
             ),
             child: const Text(
               'Simpan',
@@ -300,7 +302,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   )
                                 : null,
                             border: Border.all(
-                              color: AppColors.goldenYellow,
+                              color: accent.primary,
                               width: 2.5,
                             ),
                             boxShadow: [
@@ -334,7 +336,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: AppColors.goldenYellow,
+                              color: accent.primary,
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: colorScheme.surface,
@@ -342,17 +344,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             ),
                             child: _isPickingPhoto
-                                ? const Padding(
-                                    padding: EdgeInsets.all(7),
+                                ? Padding(
+                                    padding: const EdgeInsets.all(7),
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: AppColors.charcoalDark,
+                                      color: accent.onPrimary,
                                     ),
                                   )
-                                : const Icon(
+                                : Icon(
                                     Icons.camera_alt_rounded,
                                     size: 17,
-                                    color: AppColors.charcoalDark,
+                                    color: accent.onPrimary,
                                   ),
                           ),
                         ),

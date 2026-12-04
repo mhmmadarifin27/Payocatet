@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
 import '../models/transaction_model.dart';
@@ -107,15 +108,15 @@ class TransactionTile extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.goldenYellow,
+                          color: context.accent.primary,
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Rutin',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.charcoalDark,
+                            color: context.accent.onPrimary,
                           ),
                         ),
                       ),

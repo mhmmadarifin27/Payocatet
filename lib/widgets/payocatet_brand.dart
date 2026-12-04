@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/utils/formatters.dart';
 
 /// Logo maskot elang ber-Tanjak Palembang milik PayoCatet.
@@ -18,16 +19,17 @@ class PayoCatetLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.accent;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
-        color: AppColors.goldenYellow,
+        color: accent.primary,
         boxShadow: showShadow
             ? [
                 BoxShadow(
-                  color: AppColors.goldenYellow.withValues(alpha: 0.38),
+                  color: accent.primary.withValues(alpha: 0.38),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),
@@ -41,7 +43,7 @@ class PayoCatetLogo extends StatelessWidget {
         errorBuilder: (_, _, _) => Icon(
           Icons.edit_note_rounded,
           size: size * 0.58,
-          color: AppColors.charcoalDark,
+          color: accent.onPrimary,
         ),
       ),
     );
@@ -60,6 +62,7 @@ class PayoCatetWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = context.accent;
     final payoColor = isDark ? Colors.white : AppColors.charcoalDark;
 
     return Text.rich(
@@ -80,7 +83,7 @@ class PayoCatetWordmark extends StatelessWidget {
               fontSize: fontSize,
               fontWeight: FontWeight.w900,
               letterSpacing: -0.6,
-              color: AppColors.goldenYellow,
+              color: accent.adaptiveSolid(isDark),
             ),
           ),
         ],
@@ -97,20 +100,26 @@ class DarkMonthPill extends StatelessWidget {
     required this.selectedMonth,
     required this.onPrevious,
     required this.onNext,
+    this.outlinedInDark = false,
   });
 
   final DateTime selectedMonth;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final bool outlinedInDark;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: AppColors.charcoalDark,
         borderRadius: BorderRadius.circular(999),
+        border: outlinedInDark && isDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

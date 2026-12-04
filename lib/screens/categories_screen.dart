@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_icons.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../models/category_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
@@ -166,6 +167,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
     final active = provider.activeCategories(type: _selectedType);
     final archived = provider.archivedCategories(type: _selectedType);
@@ -183,8 +185,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       floatingActionButton: FloatingActionButton(
         tooltip: 'Tambah Kategori',
         onPressed: _startNewCategory,
-        backgroundColor: AppColors.goldenYellow,
-        foregroundColor: AppColors.charcoalDark,
+        backgroundColor: accent.primary,
+        foregroundColor: accent.onPrimary,
         elevation: 4,
         shape: const CircleBorder(),
         child: const Icon(Icons.add_rounded, size: 28),
@@ -237,7 +239,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerLowest,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.goldenYellow, width: 1.5),
+                border: Border.all(color: accent.primary, width: 1.5),
               ),
               child: Form(
                 key: _formKey,
@@ -329,7 +331,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: selected
-                                      ? AppColors.goldenYellow
+                                      ? accent.onCharcoal
                                       : colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -371,12 +373,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? AppColors.softCream
+                                    ? accent.soft
                                     : colorScheme.surfaceContainerLowest,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: selected
-                                      ? AppColors.goldenYellow
+                                      ? accent.primary
                                       : colorScheme.outlineVariant
                                           .withValues(alpha: 0.45),
                                   width: selected ? 2.2 : 1,

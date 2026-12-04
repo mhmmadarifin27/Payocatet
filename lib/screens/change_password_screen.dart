@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/keyboard_inset_padding.dart';
 
@@ -62,6 +62,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
 
     return Scaffold(
       // Hindari full-scaffold relayout tiap frame keyboard; pakai KeyboardInsetSpacer di akhir scroll
@@ -94,12 +95,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: AppColors.softCream,
+                          color: accent.soft,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.shield_outlined,
-                          color: AppColors.charcoalDark,
+                          color: accent.deep,
                           size: 20,
                         ),
                       ),
@@ -241,12 +242,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   child: FilledButton(
                     onPressed: _isSaving ? null : _submit,
                     child: _isSaving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.2,
-                              color: AppColors.charcoalDark,
+                              color: accent.onPrimary,
                             ),
                           )
                         : const Text(

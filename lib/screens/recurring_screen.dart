@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
 import '../models/recurring_model.dart';
@@ -80,6 +81,7 @@ class RecurringScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
     final items = provider.recurringTransactions;
 
@@ -134,16 +136,16 @@ class RecurringScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
         children: [
-          // Banner Informasi Soft Cream (#FEF3C7) sesuai Layar 7 PDF
+          // Banner Informasi dengan warna lembut tema aktif
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: isDark
-                  ? AppColors.goldenYellow.withValues(alpha: 0.14)
-                  : AppColors.softCream,
+                  ? accent.primary.withValues(alpha: 0.16)
+                  : accent.soft,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: AppColors.goldenYellow.withValues(alpha: 0.55),
+                color: accent.primary.withValues(alpha: 0.55),
               ),
             ),
             child: Row(
@@ -151,7 +153,7 @@ class RecurringScreen extends StatelessWidget {
                 Icon(
                   Icons.event_repeat_rounded,
                   size: 22,
-                  color: isDark ? AppColors.goldenYellow : AppColors.charcoalDark,
+                  color: accent.adaptiveLabel(isDark),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -177,10 +179,10 @@ class RecurringScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.autorenew_rounded,
                     size: 52,
-                    color: AppColors.goldenYellowDeep,
+                    color: accent.adaptiveAccent(isDark),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -228,7 +230,7 @@ class RecurringScreen extends StatelessWidget {
                           CategoryIconBadge(
                             iconKey: cat?.iconKey ?? 'more_horiz',
                             color: item.isActive
-                                ? (cat?.color ?? AppColors.goldenYellow)
+                                ? (cat?.color ?? accent.primary)
                                 : colorScheme.outline,
                             size: 44,
                             muted: !item.isActive,

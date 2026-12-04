@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
@@ -68,6 +69,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
     final groups = provider.groupedTransactions;
     final activeFilterCount = provider.activeFilterCount;
@@ -95,12 +97,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      const Positioned(
+                      Positioned(
                         top: -1000,
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        child: ColoredBox(color: AppColors.goldenYellow),
+                        child: ColoredBox(color: accent.primary),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -111,12 +113,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           const SizedBox(height: 10),
                           Row(
                             children: [
-                              const Text(
+                              Text(
                                 'Aktivitas',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
-                                  color: AppColors.charcoalDark,
+                                  color: accent.onPrimary,
                                   letterSpacing: -0.3,
                                 ),
                               ),
@@ -156,9 +158,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                       filled: false,
                                       prefixIcon: Icon(
                                         Icons.search_rounded,
-                                        color: isDark
-                                            ? AppColors.goldenYellow
-                                            : AppColors.charcoalDark,
+                                        color: accent.adaptiveLabel(isDark),
                                       ),
                                       contentPadding:
                                           const EdgeInsets.symmetric(
@@ -206,7 +206,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                           Icons.tune_rounded,
                                           size: 22,
                                           color: activeFilterCount > 0
-                                              ? AppColors.goldenYellowDeep
+                                              ? accent.adaptiveAccent(isDark)
                                               : (isDark
                                                   ? Colors.white
                                                   : AppColors.charcoalDark),
@@ -227,10 +227,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                               ),
                                               child: Text(
                                                 '$activeFilterCount',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w900,
-                                                  color: AppColors.goldenYellow,
+                                                  color: accent.onCharcoal,
                                                 ),
                                               ),
                                             ),
@@ -286,9 +286,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                 color: netAmount > 0
                                     ? AppColors.income
                                     : (netAmount < 0
-                                        ? (isDark
-                                            ? AppColors.goldenYellow
-                                            : AppColors.charcoalDark)
+                                        ? accent.adaptiveLabel(isDark)
                                         : colorScheme.onSurfaceVariant),
                               ),
                             ),
@@ -296,14 +294,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             Container(
                               width: 24,
                               height: 24,
-                              decoration: const BoxDecoration(
-                                color: AppColors.goldenYellow,
+                              decoration: BoxDecoration(
+                                color: accent.primary,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.chevron_right_rounded,
                                 size: 17,
-                                color: AppColors.charcoalDark,
+                                color: accent.onPrimary,
                               ),
                             ),
                           ],
@@ -397,7 +395,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             ? Icons.filter_list_off_rounded
                             : Icons.receipt_long_rounded,
                         size: 52,
-                        color: AppColors.goldenYellowDeep,
+                        color: accent.adaptiveAccent(isDark),
                       ),
                       const SizedBox(height: 12),
                       Text(
@@ -563,10 +561,10 @@ class _ActiveFilterChip extends StatelessWidget {
           const SizedBox(width: 4),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(
+            child: Icon(
               Icons.close_rounded,
               size: 14,
-              color: AppColors.goldenYellow,
+              color: context.accent.onCharcoal,
             ),
           ),
         ],
@@ -816,9 +814,7 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? AppColors.goldenYellow
-                                    : AppColors.goldenYellowDeep,
+                                color: context.accent.adaptiveAccent(isDark),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -827,9 +823,7 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                                   ? Icons.keyboard_arrow_up_rounded
                                   : Icons.keyboard_arrow_down_rounded,
                               size: 18,
-                              color: isDark
-                                  ? AppColors.goldenYellow
-                                  : AppColors.goldenYellowDeep,
+                              color: context.accent.adaptiveAccent(isDark),
                             ),
                           ],
                         ),
@@ -906,18 +900,14 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? AppColors.goldenYellow
-                                  : AppColors.goldenYellowDeep,
+                              color: context.accent.adaptiveAccent(isDark),
                             ),
                           ),
                           const SizedBox(width: 6),
                           Icon(
                             Icons.calendar_month_outlined,
                             size: 18,
-                            color: isDark
-                                ? AppColors.goldenYellow
-                                : AppColors.goldenYellowDeep,
+                            color: context.accent.adaptiveAccent(isDark),
                           ),
                         ],
                       ),
@@ -1030,15 +1020,16 @@ class _SheetOptionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = context.accent;
 
     final bgColor = isSelected
-        ? (isDark ? AppColors.goldenYellow : AppColors.charcoalDark)
+        ? (isDark ? accent.darkAccent : AppColors.charcoalDark)
         : colorScheme.surfaceContainerLowest;
     final fgColor = isSelected
         ? (isDark ? AppColors.charcoalDark : Colors.white)
         : colorScheme.onSurface;
     final borderColor = isSelected
-        ? (isDark ? AppColors.goldenYellow : AppColors.charcoalDark)
+        ? (isDark ? accent.darkAccent : AppColors.charcoalDark)
         : colorScheme.outlineVariant;
 
     return InkWell(
@@ -1060,8 +1051,8 @@ class _SheetOptionPill extends StatelessWidget {
                 icon,
                 size: 16,
                 color: isSelected
-                    ? (isDark ? AppColors.charcoalDark : AppColors.goldenYellow)
-                    : AppColors.goldenYellowDeep,
+                    ? (isDark ? AppColors.charcoalDark : accent.onCharcoal)
+                    : accent.adaptiveAccent(isDark),
               ),
               const SizedBox(width: 6),
             ],

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
@@ -539,11 +540,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               displayCategories.isNotEmpty ? displayCategories.first : null,
         );
 
-    final panelBg =
-        isDark ? AppColors.charcoalCard : AppColors.goldenYellow;
+    final accent = context.accent;
+    final panelBg = isDark ? AppColors.charcoalCard : accent.primary;
     final softKeyBg = isDark
         ? Colors.white.withValues(alpha: 0.12)
-        : const Color(0xFFFFF4CC);
+        : accent.soft;
     final digitKeyBg = isDark ? AppColors.darkSurface : Colors.white;
     final keyTextColor = isDark ? Colors.white : AppColors.charcoalDark;
     final isAmountMode = _keypadMode == _KeypadMode.amount;
@@ -669,7 +670,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                                   ),
                                                   decoration: BoxDecoration(
                                                     color: isSelected
-                                                        ? AppColors.goldenYellow
+                                                        ? accent.primary
                                                         : colorScheme
                                                             .surfaceContainerLow,
                                                     borderRadius:
@@ -715,8 +716,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                                               ? FontWeight.w800
                                                               : FontWeight.w600,
                                                           color: isSelected
-                                                              ? AppColors
-                                                                  .charcoalDark
+                                                              ? accent.onPrimary
                                                               : null,
                                                         ),
                                                       ),
@@ -757,9 +757,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                         height: 6,
                                         decoration: BoxDecoration(
                                           color: active
-                                              ? (isDark
-                                                  ? AppColors.goldenYellow
-                                                  : AppColors.charcoalDark)
+                                              ? accent.adaptiveLabel(isDark)
                                               : colorScheme.outlineVariant,
                                           borderRadius:
                                               BorderRadius.circular(999),
@@ -814,9 +812,8 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                   : Icons.keyboard_arrow_up_rounded,
                               size: 20,
                               color: isDark
-                                  ? AppColors.goldenYellow
-                                  : AppColors.charcoalDark
-                                      .withValues(alpha: 0.72),
+                                  ? accent.darkAccent
+                                  : accent.onPrimaryMuted,
                             ),
                           ),
                         ),
@@ -869,9 +866,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                       color: _amountError != null
                                           ? colorScheme.error
                                           : (isAmountMode
-                                              ? (isDark
-                                                  ? AppColors.goldenYellow
-                                                  : AppColors.charcoalDark)
+                                              ? accent.adaptiveLabel(isDark)
                                               : Colors.transparent),
                                       width: isAmountMode ||
                                               _amountError != null
@@ -889,7 +884,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                         decoration: BoxDecoration(
                                           color: isAmountMode
                                               ? AppColors.charcoalDark
-                                              : AppColors.softCream,
+                                              : accent.soft,
                                           borderRadius:
                                               BorderRadius.circular(8),
                                         ),
@@ -899,7 +894,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                             fontSize: 12,
                                             fontWeight: FontWeight.w900,
                                             color: isAmountMode
-                                                ? AppColors.goldenYellow
+                                                ? accent.onCharcoal
                                                 : AppColors.charcoalDark,
                                           ),
                                         ),
@@ -964,9 +959,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isNoteMode
-                                    ? (isDark
-                                        ? AppColors.goldenYellow
-                                        : AppColors.charcoalDark)
+                                    ? accent.adaptiveLabel(isDark)
                                     : Colors.transparent,
                                 width: isNoteMode ? 1.8 : 1,
                               ),
@@ -977,9 +970,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                   Icons.edit_note_rounded,
                                   size: 20,
                                   color: isNoteMode
-                                      ? (isDark
-                                          ? AppColors.goldenYellow
-                                          : AppColors.charcoalDark)
+                                      ? accent.adaptiveLabel(isDark)
                                       : colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 8),
@@ -1044,7 +1035,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
                                         color: isNoteMode
-                                            ? AppColors.goldenYellowDeep
+                                            ? accent.adaptiveAccent(isDark)
                                             : colorScheme.onSurfaceVariant
                                                 .withValues(alpha: 0.6),
                                       ),
@@ -1096,7 +1087,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               onPressed: _isSaving ? null : _submit,
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.charcoalDark,
-                                foregroundColor: AppColors.goldenYellow,
+                                foregroundColor: accent.onCharcoal,
                               ),
                               icon: const Icon(Icons.check_rounded, size: 18),
                                 label: Text(
@@ -1195,27 +1186,27 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 backgroundColor: AppColors.charcoalDark,
                 onTap: _isSaving ? null : _handleConfirmKey,
                 child: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: AppColors.goldenYellow,
+                          color: context.accent.onCharcoal,
                         ),
                       )
                     : _hasPendingExpression
-                        ? const Text(
+                        ? Text(
                             '=',
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.goldenYellow,
+                              color: context.accent.onCharcoal,
                             ),
                           )
-                        : const Icon(
+                        : Icon(
                             Icons.check_rounded,
                             size: 23,
-                            color: AppColors.goldenYellow,
+                            color: context.accent.onCharcoal,
                           ),
               ),
             ),
@@ -1508,18 +1499,18 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 backgroundColor: AppColors.charcoalDark,
                 onTap: _isSaving ? null : _submit,
                 child: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: AppColors.goldenYellow,
+                          color: context.accent.onCharcoal,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.check_rounded,
                         size: 23,
-                        color: AppColors.goldenYellow,
+                        color: context.accent.onCharcoal,
                       ),
               ),
             ),
@@ -1591,7 +1582,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                   Icons.arrow_upward_rounded,
                   size: 18,
                   color: !_isSymbolLayer && _isShiftOn
-                      ? AppColors.goldenYellow
+                      ? context.accent.onCharcoal
                       : keyTextColor,
                 ),
               ),

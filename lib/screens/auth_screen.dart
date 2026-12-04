@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/keyboard_inset_padding.dart';
 import '../widgets/payocatet_brand.dart';
@@ -68,7 +69,9 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
@@ -202,10 +205,10 @@ class _AuthScreenState extends State<AuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.softCream,
+                          color: accent.soft,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: AppColors.goldenYellow.withValues(alpha: 0.6),
+                            color: accent.primary.withValues(alpha: 0.6),
                           ),
                         ),
                         child: Text(
@@ -222,12 +225,12 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: FilledButton(
                         onPressed: auth.isBusy ? null : _submitEmail,
                         child: auth.isBusy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.4,
-                                  color: AppColors.charcoalDark,
+                                  color: accent.onPrimary,
                                 ),
                               )
                             : Text(
@@ -254,7 +257,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         TextButton(
                           onPressed: auth.isBusy ? null : _toggleMode,
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.goldenYellowDeep,
+                            foregroundColor: accent.adaptiveAccent(isDark),
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

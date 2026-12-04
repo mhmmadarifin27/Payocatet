@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/constants/app_colors.dart';
+import 'core/constants/app_theme_palette.dart';
 import 'providers/auth_provider.dart';
 import 'providers/finance_provider.dart';
 import 'providers/theme_provider.dart';
@@ -35,27 +36,38 @@ class MainApp extends StatelessWidget {
   final bool useCloudAuth;
   final bool showSplash;
 
-  static final ThemeData _lightTheme = _buildTheme(Brightness.light);
-  static final ThemeData _darkTheme = _buildTheme(Brightness.dark);
+  static final Map<String, ThemeData> _themeCache = {};
 
-  static ThemeData _buildTheme(Brightness brightness) {
+  static ThemeData _themeFor(AppThemePalette palette, Brightness brightness) {
+    final cacheKey = '${palette.id}_${brightness.name}';
+    return _themeCache.putIfAbsent(
+      cacheKey,
+      () => _buildTheme(palette, brightness),
+    );
+  }
+
+  static ThemeData _buildTheme(
+    AppThemePalette palette,
+    Brightness brightness,
+  ) {
     final isDark = brightness == Brightness.dark;
+    final accent = AppAccentTheme.fromPalette(palette);
     final baseScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.goldenYellow,
+      seedColor: palette.primary,
       brightness: brightness,
     );
 
     final colorScheme = isDark
         ? baseScheme.copyWith(
-            primary: AppColors.goldenYellow,
+            primary: palette.darkAccent,
             onPrimary: AppColors.charcoalDark,
             surface: AppColors.darkBackground,
             surfaceContainerLow: AppColors.darkBackground,
             surfaceContainerLowest: AppColors.darkSurface,
           )
         : baseScheme.copyWith(
-            primary: AppColors.goldenYellow,
-            onPrimary: AppColors.charcoalDark,
+            primary: palette.primary,
+            onPrimary: palette.onPrimary,
             secondary: AppColors.charcoalDark,
             onSecondary: Colors.white,
             surface: AppColors.warmBackground,
@@ -67,26 +79,27 @@ class MainApp extends StatelessWidget {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      extensions: [accent],
       scaffoldBackgroundColor:
           isDark ? AppColors.darkBackground : AppColors.warmBackground,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.goldenYellow,
-        foregroundColor: AppColors.charcoalDark,
+        backgroundColor: palette.primary,
+        foregroundColor: palette.onPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: const TextStyle(
-          color: AppColors.charcoalDark,
+        titleTextStyle: TextStyle(
+          color: palette.onPrimary,
           fontSize: 20,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.3,
         ),
-        iconTheme: const IconThemeData(color: AppColors.charcoalDark),
+        iconTheme: IconThemeData(color: palette.onPrimary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.goldenYellow,
-          foregroundColor: AppColors.charcoalDark,
+          backgroundColor: palette.primary,
+          foregroundColor: palette.onPrimary,
           textStyle: const TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 15,
@@ -99,7 +112,7 @@ class MainApp extends StatelessWidget {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor:
-              isDark ? AppColors.goldenYellow : AppColors.charcoalDark,
+              isDark ? palette.darkAccent : AppColors.charcoalDark,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
@@ -112,13 +125,13 @@ class MainApp extends StatelessWidget {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppColors.charcoalDark;
+            return palette.onPrimary;
           }
           return Colors.white;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppColors.goldenYellow;
+            return palette.primary;
           }
           return isDark
               ? Colors.white.withValues(alpha: 0.2)
@@ -143,8 +156,8 @@ class MainApp extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: AppColors.goldenYellow,
+          borderSide: BorderSide(
+            color: isDark ? palette.darkAccent : palette.primary,
             width: 1.8,
           ),
         ),
@@ -171,11 +184,12 @@ class MainApp extends StatelessWidget {
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {
+          final palette = themeProvider.palette;
           return MaterialApp(
             title: 'PayoCatet',
             debugShowCheckedModeBanner: false,
-            theme: _lightTheme,
-            darkTheme: _darkTheme,
+            theme: _themeFor(palette, Brightness.light),
+            darkTheme: _themeFor(palette, Brightness.dark),
             themeMode: themeProvider.themeMode,
             home: Selector<AuthProvider, ({bool isAuth, String? userId})>(
               selector: (_, auth) => (

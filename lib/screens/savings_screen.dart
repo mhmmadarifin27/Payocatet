@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
 import '../models/savings_entry_model.dart';
@@ -55,6 +56,7 @@ class SavingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
 
     final activeGoals = provider.activeSavingsGoals;
@@ -94,7 +96,7 @@ class SavingsScreen extends StatelessWidget {
       ),
       body: RefreshIndicator(
         color: AppColors.charcoalDark,
-        backgroundColor: AppColors.goldenYellow,
+        backgroundColor: Colors.white,
         onRefresh: () => provider.refresh(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -127,24 +129,24 @@ class SavingsScreen extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.goldenYellow.withValues(alpha: 0.18),
+                          color: accent.onCharcoal.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.savings_rounded,
                               size: 14,
-                              color: AppColors.goldenYellow,
+                              color: accent.onCharcoal,
                             ),
-                            SizedBox(width: 5),
+                            const SizedBox(width: 5),
                             Text(
                               'Celengan PayoCatet',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.goldenYellow,
+                                color: accent.onCharcoal,
                               ),
                             ),
                           ],
@@ -154,10 +156,10 @@ class SavingsScreen extends StatelessWidget {
                       if (totalTarget > 0)
                         Text(
                           '${(overallRatio * 100).round()}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w900,
-                            color: AppColors.goldenYellow,
+                            color: accent.onCharcoal,
                           ),
                         ),
                     ],
@@ -189,8 +191,8 @@ class SavingsScreen extends StatelessWidget {
                         value: overallRatio,
                         minHeight: 8,
                         backgroundColor: Colors.white.withValues(alpha: 0.16),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.goldenYellow,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          accent.onCharcoal,
                         ),
                       ),
                     ),
@@ -346,15 +348,16 @@ class _SummaryBadge extends StatelessWidget {
   const _SummaryBadge({
     required this.icon,
     required this.label,
-    this.iconColor = AppColors.goldenYellow,
+    this.iconColor,
   });
 
   final IconData icon;
   final String label;
-  final Color iconColor;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = iconColor ?? context.accent.onCharcoal;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -364,7 +367,7 @@ class _SummaryBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: iconColor),
+          Icon(icon, size: 13, color: effectiveColor),
           const SizedBox(width: 5),
           Text(
             label,
@@ -899,7 +902,7 @@ class _SavingsGoalFormSheetState extends State<_SavingsGoalFormSheet> {
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: selected
-                                ? AppColors.goldenYellow
+                                ? context.accent.primary
                                 : Colors.transparent,
                             width: 2.2,
                           ),
@@ -1235,16 +1238,16 @@ class _SavingsEntrySheetState extends State<_SavingsEntrySheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              // Input Nominal Besar Soft Cream
+              // Input Nominal Besar berwarna lembut sesuai tema
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? AppColors.goldenYellow.withValues(alpha: 0.14)
-                      : AppColors.softCream,
+                      ? context.accent.primary.withValues(alpha: 0.16)
+                      : context.accent.soft,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: AppColors.goldenYellow,
+                    color: context.accent.adaptiveSolid(isDark),
                     width: 1.6,
                   ),
                 ),
@@ -1272,9 +1275,7 @@ class _SavingsEntrySheetState extends State<_SavingsEntrySheet> {
                     prefixStyle: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? AppColors.goldenYellow
-                          : AppColors.charcoalDark,
+                      color: context.accent.adaptiveLabel(isDark),
                     ),
                     hintText: '0',
                   ),

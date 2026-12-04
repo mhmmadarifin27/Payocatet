@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
 import '../models/savings_entry_model.dart';
@@ -73,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
+    final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
 
     final expenseCategories =
@@ -118,15 +120,15 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  const Positioned(
+                  Positioned(
                     top: -1000,
                     left: 0,
                     right: 0,
                     height: 1248,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.goldenYellow,
-                        borderRadius: BorderRadius.vertical(
+                        color: accent.primary,
+                        borderRadius: const BorderRadius.vertical(
                           bottom: Radius.circular(28),
                         ),
                       ),
@@ -139,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Baris atas: Logo + Saldo (Pemasukan - Pengeluaran) + Eye + Pil Bulan Gelap
+                          // Baris atas: Logo + Saldo (Pemasukan - Pengeluaran) + Eye
                           Row(
                             children: [
                               const PayoCatetLogo(
@@ -164,8 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           height: 1.0,
-                                          color: AppColors.charcoalDark
-                                              .withValues(alpha: 0.72),
+                                          color: accent.onPrimaryMuted,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -180,11 +181,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 20,
                                                 fontWeight: FontWeight.w900,
                                                 height: 1.15,
-                                                color: AppColors.charcoalDark,
+                                                color: accent.onPrimary,
                                                 letterSpacing: -0.4,
                                               ),
                                             ),
@@ -195,20 +196,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 ? Icons.visibility_outlined
                                                 : Icons.visibility_off_outlined,
                                             size: 18,
-                                            color: AppColors.charcoalDark
-                                                .withValues(alpha: 0.72),
+                                            color: accent.onPrimaryMuted,
                                           ),
                                         ],
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              DarkMonthPill(
-                                selectedMonth: provider.selectedMonth,
-                                onPrevious: () => provider.changeMonth(-1),
-                                onNext: () => provider.changeMonth(1),
                               ),
                             ],
                           ),
@@ -359,29 +353,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          isShowingToday
-                              ? 'Transaksi Hari Ini'
-                              : 'Transaksi Terbaru',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Text(
+                            isShowingToday
+                                ? 'Transaksi Hari Ini'
+                                : 'Transaksi Terbaru',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: widget.onOpenActivity,
-                          style: TextButton.styleFrom(
-                            foregroundColor: isDark
-                                ? AppColors.goldenYellow
-                                : AppColors.charcoalDark,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Lihat Semua',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
+                        const SizedBox(width: 8),
+                        DarkMonthPill(
+                          selectedMonth: provider.selectedMonth,
+                          onPrevious: () => provider.changeMonth(-1),
+                          onNext: () => provider.changeMonth(1),
+                          outlinedInDark: true,
                         ),
                       ],
                     ),
@@ -414,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(
                               Icons.receipt_long_rounded,
                               size: 36,
-                              color: AppColors.goldenYellowDeep,
+                              color: accent.adaptiveAccent(isDark),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -488,24 +477,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text(
-                                        'Lihat +$moreTransactionsCount transaksi lainnya',
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: isDark
-                                              ? AppColors.goldenYellow
-                                              : AppColors.charcoalDark,
+                                        Text(
+                                          'Lihat +$moreTransactionsCount transaksi lainnya',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: accent.adaptiveLabel(isDark),
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: isDark
-                                            ? AppColors.goldenYellow
-                                            : AppColors.charcoalDark,
-                                      ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18,
+                                          color: accent.adaptiveLabel(isDark),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -554,23 +539,24 @@ class _HeaderMiniTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.accent;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.charcoalDark.withValues(alpha: 0.11),
+        color: accent.headerChipBg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: AppColors.charcoalDark),
+          Icon(icon, size: 13, color: accent.onPrimary),
           const SizedBox(width: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.charcoalDark,
+              color: accent.onPrimary,
             ),
           ),
         ],
@@ -592,6 +578,7 @@ class _QuickActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.accent;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
@@ -604,14 +591,14 @@ class _QuickActionButton extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: accent.headerActionBg,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: AppColors.charcoalDark.withValues(alpha: 0.8),
+                  color: accent.headerActionBorder,
                   width: 1.4,
                 ),
               ),
-              child: Icon(icon, size: 22, color: AppColors.charcoalDark),
+              child: Icon(icon, size: 22, color: accent.onPrimary),
             ),
             const SizedBox(height: 6),
             Text(
@@ -619,10 +606,10 @@ class _QuickActionButton extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.charcoalDark,
+                color: accent.onPrimary,
               ),
             ),
           ],
@@ -730,6 +717,7 @@ class _SavingsSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final accent = context.accent;
     final featuredGoal = goals.isEmpty
         ? null
         : goals.firstWhere(
@@ -739,11 +727,11 @@ class _SavingsSummaryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.goldenYellow,
+        color: accent.primary,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppColors.goldenYellow.withValues(alpha: isDark ? 0.24 : 0.34),
+            color: accent.primary.withValues(alpha: isDark ? 0.24 : 0.34),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -772,12 +760,12 @@ class _SavingsSummaryCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Tabungan Saya',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.charcoalDark,
+                              color: accent.onPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -791,8 +779,8 @@ class _SavingsSummaryCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: AppColors.charcoalDark
-                                  .withValues(alpha: goals.isEmpty ? 0.78 : 0.9),
+                              color: accent.onPrimary
+                                  .withValues(alpha: goals.isEmpty ? 0.8 : 0.92),
                               fontWeight: goals.isEmpty
                                   ? FontWeight.w600
                                   : FontWeight.w800,
@@ -813,10 +801,10 @@ class _SavingsSummaryCard extends StatelessWidget {
                       ),
                       child: Text(
                         goals.isEmpty ? 'Mulai' : 'Kelola',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.goldenYellow,
+                          color: accent.onCharcoal,
                         ),
                       ),
                     ),
@@ -871,12 +859,12 @@ class _SavingsSummaryCard extends StatelessWidget {
                                   color: AppColors.charcoalDark,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   '+ Setor',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
-                                    color: AppColors.goldenYellow,
+                                    color: accent.onCharcoal,
                                   ),
                                 ),
                               ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_icons.dart';
+import '../core/constants/app_theme_palette.dart';
 
 /// Badge ilustrasi kategori bergaya flat-line penuh warna dengan garis tepi
 /// gelap (#18181B) yang serasi dengan maskot Burung Sriwijaya PayoCatet.
@@ -128,9 +129,8 @@ class SeeAllCategoryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark
-        ? const Color(0xFFFEF3C7).withValues(alpha: 0.92)
-        : AppColors.softCream;
+    final accent = context.accent;
+    final bgColor = isDark ? accent.soft.withValues(alpha: 0.92) : accent.soft;
     final radius = borderRadius ?? (size * 0.32);
 
     return Container(
@@ -141,7 +141,7 @@ class SeeAllCategoryBadge extends StatelessWidget {
         shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: isCircular ? null : BorderRadius.circular(radius),
         border: Border.all(
-          color: AppColors.goldenYellow.withValues(alpha: 0.45),
+          color: accent.primary.withValues(alpha: 0.45),
           width: 1.1,
         ),
       ),
