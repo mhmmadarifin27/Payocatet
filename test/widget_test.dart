@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_application_1/core/constants/app_theme_palette.dart';
 import 'package:flutter_application_1/core/constants/default_categories.dart';
@@ -634,6 +635,7 @@ void main() {
   testWidgets(
     'Pengaturan Notifikasi & Pengingat di Profil dapat mengaktifkan 3 pengingat dan kirim tes',
     (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
       final fakeNotif = NoopNotificationService();
       await tester.pumpWidget(
         MainApp(

@@ -50,20 +50,24 @@ class NotificationProvider extends ChangeNotifier {
   int get scheduledCount => _scheduledCount;
 
   Future<void> _loadAndInitialize() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
-      _settings = NotificationSettings.fromJsonString(raw);
-    } catch (_) {
-      // Gunakan default jika SharedPreferences belum siap
-    }
-
     await _service.initialize();
     if (_disposed) return;
     _permissionGranted = await _service.areNotificationsEnabled();
     if (_disposed) return;
     _isLoaded = true;
     _safeNotify();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_disposed) return;
+      final raw = prefs.getString(_prefsKey);
+      if (raw != null && raw.trim().isNotEmpty) {
+        _settings = NotificationSettings.fromJsonString(raw);
+        _safeNotify();
+      }
+    } catch (_) {
+      // Gunakan default jika SharedPreferences belum siap
+    }
 
     if (_settings.anyEnabled && _permissionGranted) {
       await _reschedule();
@@ -178,9 +182,9 @@ class NotificationProvider extends ChangeNotifier {
   Future<bool> _updateSettings(NotificationSettings next) async {
     _settings = next;
     _safeNotify();
-    await _persistSettings(next);
-    if (_disposed) return true;
     await _reschedule();
+    if (_disposed) return true;
+    await _persistSettings(next);
     return true;
   }
 

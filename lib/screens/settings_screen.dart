@@ -410,6 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     children: [
                       _SettingsRow(
+                        icon: Icons.savings_rounded,
                         title: 'Target Tabungan',
                         subtitle: finance.savingsGoals.isEmpty
                             ? 'Belum ada target'
@@ -425,6 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       _rowDivider(colorScheme),
                       _SettingsRow(
+                        icon: Icons.grid_view_rounded,
                         title: 'Kelola Kategori',
                         subtitle: '$activeCategoryCount kategori aktif',
                         onTap: () => Navigator.of(context).push(
@@ -435,6 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       _rowDivider(colorScheme),
                       _SettingsRow(
+                        icon: Icons.autorenew_rounded,
                         title: 'Transaksi Rutin',
                         subtitle: '$activeRecurringCount jadwal aktif',
                         onTap: () => Navigator.of(context).push(
@@ -445,6 +448,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       _rowDivider(colorScheme),
                       _SettingsRow(
+                        icon: Icons.notifications_active_rounded,
                         title: 'Notifikasi & Pengingat',
                         subtitle: notifications.settings.summaryLabel,
                         onTap: () => Navigator.of(context).push(
@@ -463,18 +467,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           child: Row(
                             children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: themeProvider.palette.primary,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.format_paint_rounded,
-                                  size: 18,
-                                  color: themeProvider.palette.onPrimary,
-                                ),
+                              _MenuIconBadge(
+                                icon: Icons.format_paint_rounded,
+                                backgroundColor: themeProvider.palette.primary,
+                                iconColor: themeProvider.palette.onPrimary,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -530,10 +526,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 8,
+                          vertical: 10,
                         ),
                         child: Row(
                           children: [
+                            _MenuIconBadge(
+                              icon: themeProvider.isDarkMode
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.light_mode_rounded,
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,6 +598,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           child: Row(
                             children: [
+                              const _MenuIconBadge(
+                                icon: Icons.cloud_sync_rounded,
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -626,13 +632,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         strokeWidth: 2.2,
                                       ),
                                     )
-                                  : const Icon(Icons.sync_rounded, size: 22),
+                                  : Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 22,
+                                    ),
                             ],
                           ),
                         ),
                       ),
                       _rowDivider(colorScheme),
                       _SettingsRow(
+                        icon: Icons.lock_outline_rounded,
                         title: 'Ubah Kata Sandi',
                         subtitle: 'Perbarui keamanan sandi akun',
                         onTap: () => _openChangePasswordSheet(context),
@@ -644,10 +655,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
-                              vertical: 15,
+                              vertical: 14,
                             ),
                             child: Row(
                               children: [
+                                _MenuIconBadge(
+                                  icon: Icons.logout_rounded,
+                                  backgroundColor: colorScheme.errorContainer
+                                      .withValues(alpha: 0.72),
+                                  iconColor: colorScheme.error,
+                                ),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
                                     'Keluar',
@@ -658,9 +676,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                                 Icon(
-                                  Icons.logout_rounded,
-                                  size: 21,
-                                  color: colorScheme.error,
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: colorScheme.error.withValues(alpha: 0.7),
                                 ),
                               ],
                             ),
@@ -694,21 +712,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _rowDivider(ColorScheme colorScheme) {
     return Divider(
       height: 1,
-      indent: 16,
+      indent: 64,
       endIndent: 16,
       color: colorScheme.outlineVariant.withValues(alpha: 0.55),
     );
   }
 }
 
+class _MenuIconBadge extends StatelessWidget {
+  const _MenuIconBadge({
+    required this.icon,
+    this.backgroundColor,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final Color? backgroundColor;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = context.accent;
+    final bg = backgroundColor ??
+        (isDark ? accent.primary.withValues(alpha: 0.20) : accent.soft);
+    final fg = iconColor ?? (isDark ? accent.darkAccent : accent.deep);
+
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, size: 19, color: fg),
+    );
+  }
+}
+
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
+    required this.icon,
     required this.title,
     required this.onTap,
     this.subtitle,
     this.trailingValue,
   });
 
+  final IconData icon;
   final String title;
   final String? subtitle;
   final String? trailingValue;
@@ -725,6 +776,8 @@ class _SettingsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
+            _MenuIconBadge(icon: icon),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

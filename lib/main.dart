@@ -192,7 +192,7 @@ class MainApp extends StatelessWidget {
                 NotificationProvider(service: notificationService);
             provider.syncFinanceData(
               recurringItems: finance.recurringTransactions,
-              categories: finance.categories,
+              categories: finance.allCategories,
               savingsGoals: finance.savingsGoals,
             );
             return provider;
