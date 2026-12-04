@@ -22,40 +22,36 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
-  bool _isCatatSheetOpen = false;
+
+  /// Posisi slot 0..4 pada navbar bawah (default di tengah: 2 = CATAT):
+  /// 0 = Beranda, 1 = Aktivitas, 2 = CATAT, 3 = Statistik, 4 = Profil.
+  int _activeNavSlot = 2;
   final Set<int> _visitedTabs = {0};
 
-  /// Posisi slot 0..4 pada navbar bawah:
-  /// 0 = Beranda, 1 = Aktivitas, 2 = CATAT, 3 = Statistik, 4 = Profil.
-  int get _activeNavSlot {
-    if (_isCatatSheetOpen) return 2;
-    return switch (_currentIndex) {
-      0 => 0,
-      1 => 1,
-      2 => 3,
-      _ => 4,
-    };
-  }
+  int _slotForTab(int index) => switch (index) {
+        0 => 0,
+        1 => 1,
+        2 => 3,
+        _ => 4,
+      };
 
   void _selectTab(int index) {
-    if (_currentIndex == index) return;
+    final targetSlot = _slotForTab(index);
+    if (_currentIndex == index && _activeNavSlot == targetSlot) return;
     HapticFeedback.selectionClick();
     setState(() {
       _currentIndex = index;
+      _activeNavSlot = targetSlot;
       _visitedTabs.add(index);
     });
   }
 
   Future<void> _openCatatSheet() async {
     HapticFeedback.lightImpact();
-    setState(() => _isCatatSheetOpen = true);
-    try {
-      await showTransactionFormSheet(context);
-    } finally {
-      if (mounted) {
-        setState(() => _isCatatSheetOpen = false);
-      }
+    if (_activeNavSlot != 2) {
+      setState(() => _activeNavSlot = 2);
     }
+    await showTransactionFormSheet(context);
   }
 
   Widget _buildTab(int index) {
