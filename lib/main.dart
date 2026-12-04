@@ -7,6 +7,7 @@ import 'core/constants/app_colors.dart';
 import 'core/constants/app_theme_palette.dart';
 import 'providers/auth_provider.dart';
 import 'providers/finance_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/theme_provider.dart';
 import 'repositories/finance_repository.dart';
 import 'repositories/local_finance_repository.dart';
@@ -14,6 +15,7 @@ import 'repositories/supabase_finance_repository.dart';
 import 'screens/auth_screen.dart';
 import 'screens/main_navigation.dart';
 import 'screens/splash_screen.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,11 +30,13 @@ class MainApp extends StatelessWidget {
   const MainApp({
     super.key,
     this.repository,
+    this.notificationService,
     this.useCloudAuth = true,
     this.showSplash = true,
   });
 
   final FinanceRepository? repository;
+  final AppNotificationService? notificationService;
   final bool useCloudAuth;
   final bool showSplash;
 
@@ -180,6 +184,19 @@ class MainApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(
           create: (_) => FinanceProvider(repository: effectiveRepository),
+        ),
+        ChangeNotifierProxyProvider<FinanceProvider, NotificationProvider>(
+          create: (_) => NotificationProvider(service: notificationService),
+          update: (_, finance, notifications) {
+            final provider = notifications ??
+                NotificationProvider(service: notificationService);
+            provider.syncFinanceData(
+              recurringItems: finance.recurringTransactions,
+              categories: finance.categories,
+              savingsGoals: finance.savingsGoals,
+            );
+            return provider;
+          },
         ),
       ],
       child: Consumer<ThemeProvider>(

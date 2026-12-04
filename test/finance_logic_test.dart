@@ -5,6 +5,7 @@ import 'package:flutter_application_1/core/constants/default_categories.dart';
 import 'package:flutter_application_1/core/utils/formatters.dart';
 import 'package:flutter_application_1/core/utils/recurring_date_helper.dart';
 import 'package:flutter_application_1/models/category_model.dart';
+import 'package:flutter_application_1/models/notification_settings.dart';
 import 'package:flutter_application_1/models/recurring_model.dart';
 import 'package:flutter_application_1/models/savings_entry_model.dart';
 import 'package:flutter_application_1/models/savings_goal_model.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_application_1/models/transaction_type.dart';
 import 'package:flutter_application_1/providers/finance_provider.dart';
 import 'package:flutter_application_1/repositories/finance_repository.dart';
 import 'package:flutter_application_1/repositories/local_finance_repository.dart';
+import 'package:flutter_application_1/services/notification_service.dart';
 
 void main() {
   group('Formatters', () {
@@ -297,5 +299,128 @@ void main() {
       expect(provider.savingsGoals, isEmpty);
       expect(provider.totalSavingsAmount, 0);
     });
+  });
+
+  group('Notifikasi & Pengingat Lokal', () {
+    test('NotificationSettings serialisasi JSON & ringkasan status akurat', () {
+      const defaults = NotificationSettings();
+      expect(defaults.anyEnabled, isFalse);
+      expect(defaults.summaryLabel, 'Nonaktif');
+      expect(defaults.formattedDailyTime, '20:00');
+
+      final updated = defaults.copyWith(
+        dailyReminderEnabled: true,
+        dailyHour: 19,
+        dailyMinute: 30,
+        recurringReminderEnabled: true,
+        savingsReminderEnabled: true,
+        savingsWeeklyDay: DateTime.friday,
+      );
+      final restored =
+          NotificationSettings.fromJsonString(updated.toJsonString());
+
+      expect(restored.dailyReminderEnabled, isTrue);
+      expect(restored.formattedDailyTime, '19:30');
+      expect(restored.recurringReminderEnabled, isTrue);
+      expect(restored.savingsReminderEnabled, isTrue);
+      expect(restored.savingsWeeklyDay, DateTime.friday);
+      expect(restored.savingsWeeklyDayLabel, 'Jumat');
+      expect(restored.summaryLabel, 'Aktif • 19:30 (+2)');
+    });
+
+    test(
+      'NotificationScheduleCalculator menjadwalkan Harian, H-1 Rutin, dan H-3 Tabungan dengan benar',
+      () {
+        final now = DateTime(2026, 5, 10, 14, 0); // Minggu 14:00
+
+        // Harian jam 20:00 -> hari ini jam 20:00; jam 08:00 -> besok jam 08:00
+        expect(
+          NotificationScheduleCalculator.nextDailyOccurrence(
+            hour: 20,
+            minute: 0,
+            now: now,
+          ),
+          DateTime(2026, 5, 10, 20, 0),
+        );
+        expect(
+          NotificationScheduleCalculator.nextDailyOccurrence(
+            hour: 8,
+            minute: 0,
+            now: now,
+          ),
+          DateTime(2026, 5, 11, 8, 0),
+        );
+
+        final specs = NotificationScheduleCalculator.buildAllSpecs(
+          settings: const NotificationSettings(
+            dailyReminderEnabled: true,
+            dailyHour: 20,
+            dailyMinute: 0,
+            recurringReminderEnabled: true,
+            savingsReminderEnabled: true,
+            savingsWeeklyDay: DateTime.sunday,
+          ),
+          recurringItems: [
+            RecurringTransaction(
+              id: 'r1',
+              categoryId: DefaultCategories.expBillsId,
+              type: TransactionType.expense,
+              amount: 150000,
+              note: 'Paket Internet',
+              paymentMethod: 'Transfer Bank',
+              frequency: RecurringFrequency.monthly,
+              startDate: DateTime(2026, 1, 15),
+              nextRunDate: DateTime(2026, 5, 15),
+              isActive: true,
+            ),
+            RecurringTransaction(
+              id: 'r2',
+              categoryId: DefaultCategories.expBillsId,
+              type: TransactionType.expense,
+              amount: 50000,
+              note: 'Nonaktif',
+              paymentMethod: 'Tunai',
+              frequency: RecurringFrequency.monthly,
+              startDate: DateTime(2026, 1, 15),
+              nextRunDate: DateTime(2026, 5, 16),
+              isActive: false,
+            ),
+          ],
+          categoryNames: const {DefaultCategories.expBillsId: 'Tagihan'},
+          savingsGoals: [
+            SavingsGoalModel(
+              id: 's1',
+              name: 'Laptop Kerja',
+              targetAmount: 1000000,
+              currentAmount: 550000,
+              deadline: DateTime(2026, 5, 20),
+            ),
+            SavingsGoalModel(
+              id: 's2',
+              name: 'Sudah Tercapai',
+              targetAmount: 500000,
+              currentAmount: 500000,
+              deadline: DateTime(2026, 5, 18),
+              isCompleted: true,
+            ),
+          ],
+          now: now,
+        );
+
+        // 1 Harian + 1 H-1 Rutin aktif + 1 Mingguan Tabungan + 1 H-3 Deadline Tabungan = 4
+        expect(specs.length, 4);
+        final recurringSpec = specs.firstWhere(
+          (s) => s.channelId == PayoNotificationChannels.recurringId,
+        );
+        expect(recurringSpec.scheduledAt, DateTime(2026, 5, 14, 9, 0));
+        expect(recurringSpec.body, contains('Paket Internet'));
+
+        final deadlineSpec = specs.firstWhere(
+          (s) => s.id == PayoNotificationIds.savingsDeadlineBase,
+        );
+        expect(deadlineSpec.scheduledAt, DateTime(2026, 5, 17, 9, 0));
+        expect(deadlineSpec.body, contains('Rp 450.000'));
+      },
+    );
   });
 }

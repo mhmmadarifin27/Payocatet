@@ -11,6 +11,7 @@ import 'package:flutter_application_1/providers/auth_provider.dart';
 import 'package:flutter_application_1/repositories/local_finance_repository.dart';
 import 'package:flutter_application_1/screens/auth_screen.dart';
 import 'package:flutter_application_1/screens/splash_screen.dart';
+import 'package:flutter_application_1/services/notification_service.dart';
 import 'package:flutter_application_1/widgets/payocatet_brand.dart';
 
 void main() {
@@ -627,6 +628,73 @@ void main() {
         AppThemePalette.royalPurple.primary,
       );
       expect(scaffoldContext.accent.onPrimary, Colors.white);
+    },
+  );
+
+  testWidgets(
+    'Pengaturan Notifikasi & Pengingat di Profil dapat mengaktifkan 3 pengingat dan kirim tes',
+    (WidgetTester tester) async {
+      final fakeNotif = NoopNotificationService();
+      await tester.pumpWidget(
+        MainApp(
+          repository: LocalFinanceRepository(),
+          notificationService: fakeNotif,
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Masuk ke tab Profil -> buka Notifikasi & Pengingat
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifikasi & Pengingat'), findsOneWidget);
+
+      await tester.tap(find.text('Notifikasi & Pengingat'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pengingat Catat Harian'), findsOneWidget);
+      expect(find.text('Pengingat Transaksi Rutin'), findsOneWidget);
+      expect(find.text('Pengingat Target Tabungan'), findsOneWidget);
+
+      // Aktifkan ketiga pengingat
+      await tester.tap(find.byKey(const ValueKey('notif_daily_switch')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('notif_recurring_switch')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('notif_savings_switch')),
+        180,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('notif_savings_switch')));
+      await tester.pumpAndSettle();
+
+      // Minimal 2 jadwal aktif terbuat (Harian + Mingguan Tabungan)
+      expect(fakeNotif.lastScheduled.length, greaterThanOrEqualTo(2));
+
+      // Uji tombol Kirim Notifikasi Tes
+      final testBtn = find.byKey(const ValueKey('notif_test_button'));
+      await tester.scrollUntilVisible(
+        testBtn,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(testBtn);
+      await tester.pumpAndSettle();
+
+      expect(fakeNotif.testNotificationCount, 1);
+      expect(
+        find.text('Notifikasi tes terkirim! Cek panel notifikasi HP kamu.'),
+        findsOneWidget,
+      );
+
+      // Kembali ke Profil -> status ringkasan sudah diperbarui
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Aktif • 20:00 (+2)'), findsOneWidget);
     },
   );
 }

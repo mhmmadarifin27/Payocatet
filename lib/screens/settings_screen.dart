@@ -7,10 +7,12 @@ import '../core/utils/formatters.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
+import '../providers/notification_provider.dart';
 import '../providers/theme_provider.dart';
 import 'categories_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
+import 'notification_settings_screen.dart';
 import 'recurring_screen.dart';
 import 'savings_screen.dart';
 
@@ -149,6 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final colorScheme = theme.colorScheme;
     final accent = context.accent;
     final finance = context.watch<FinanceProvider>();
+    final notifications = context.watch<NotificationProvider>();
     final themeProvider = context.watch<ThemeProvider>();
     final authProvider = context.watch<AuthProvider>();
     final isCloud = authProvider.isCloudEnabled;
@@ -437,6 +440,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const RecurringScreen(),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colorScheme),
+                      _SettingsRow(
+                        title: 'Notifikasi & Pengingat',
+                        subtitle: notifications.settings.summaryLabel,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationSettingsScreen(),
                           ),
                         ),
                       ),
