@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../core/constants/app_colors.dart';
 import '../core/constants/app_theme_palette.dart';
 import '../providers/auth_provider.dart';
 import '../providers/finance_provider.dart';
@@ -416,10 +415,9 @@ class _AnimatedCenterOrbButtonState extends State<_AnimatedCenterOrbButton>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = context.accent;
 
-    // Tombol bulat kontras tegas terhadap dock bertema:
+    // Tombol bulat tengah selalu cerah & selaras warna tema (tanpa bulatan hitam):
     // - Mode Gelap: bulat warna tema aktif bercahaya
-    // - Mode Terang (tema gelap spt Merah/Ungu/Hijau): bulat putih bersih + ikon warna tema
-    // - Mode Terang (tema terang spt Kuning/Pink/Teal): bulat charcoal gelap + ikon warna tema
+    // - Mode Terang: bulat putih lembut bernuansa tema + ikon warna pekat tema aktif
     final List<Color> orbGradient;
     final Color iconColor;
     final Color borderColor;
@@ -434,16 +432,11 @@ class _AnimatedCenterOrbButtonState extends State<_AnimatedCenterOrbButton>
       iconColor = accent.onPrimary;
       borderColor = Colors.white.withValues(alpha: 0.28);
       glowColor = accent.primary.withValues(alpha: _isPressed ? 0.58 : 0.42);
-    } else if (accent.isLightForeground) {
+    } else {
       orbGradient = [Colors.white, accent.soft];
       iconColor = accent.deep;
       borderColor = Colors.white;
-      glowColor = Colors.black.withValues(alpha: _isPressed ? 0.30 : 0.22);
-    } else {
-      orbGradient = [const Color(0xFF2B2B33), AppColors.charcoalDark];
-      iconColor = accent.primary;
-      borderColor = Colors.white.withValues(alpha: 0.26);
-      glowColor = Colors.black.withValues(alpha: _isPressed ? 0.32 : 0.22);
+      glowColor = accent.deep.withValues(alpha: _isPressed ? 0.34 : 0.24);
     }
 
     return GestureDetector(
