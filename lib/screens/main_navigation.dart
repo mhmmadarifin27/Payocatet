@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +22,20 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
+  bool _isCatatSheetOpen = false;
   final Set<int> _visitedTabs = {0};
+
+  /// Posisi slot 0..4 pada navbar bawah:
+  /// 0 = Beranda, 1 = Aktivitas, 2 = CATAT, 3 = Statistik, 4 = Profil.
+  int get _activeNavSlot {
+    if (_isCatatSheetOpen) return 2;
+    return switch (_currentIndex) {
+      0 => 0,
+      1 => 1,
+      2 => 3,
+      _ => 4,
+    };
+  }
 
   void _selectTab(int index) {
     if (_currentIndex == index) return;
@@ -29,6 +44,18 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentIndex = index;
       _visitedTabs.add(index);
     });
+  }
+
+  Future<void> _openCatatSheet() async {
+    HapticFeedback.lightImpact();
+    setState(() => _isCatatSheetOpen = true);
+    try {
+      await showTransactionFormSheet(context);
+    } finally {
+      if (mounted) {
+        setState(() => _isCatatSheetOpen = false);
+      }
+    }
   }
 
   Widget _buildTab(int index) {
@@ -84,41 +111,96 @@ class _MainNavigationState extends State<MainNavigation> {
           RepaintBoundary(child: _buildTab(3)),
         ],
       ),
-      bottomNavigationBar: _CurvedAnimatedNavBar(
-        currentIndex: _currentIndex,
-        onSelectTab: _selectTab,
-        onTapCenter: () => showTransactionFormSheet(context),
+      bottomNavigationBar: _SlidingCurvedNavBar(
+        activeSlot: _activeNavSlot,
+        onTapSlot: (slot) {
+          switch (slot) {
+            case 0:
+              _selectTab(0);
+            case 1:
+              _selectTab(1);
+            case 2:
+              _openCatatSheet();
+            case 3:
+              _selectTab(2);
+            case 4:
+              _selectTab(3);
+          }
+        },
       ),
     );
   }
 }
 
-/// Navbar bawah bergaya *floating curved dock* dengan latar warna mengikuti tema aktif,
-/// bayangan konsentris yang pas di belakang tombol tengah, dan animasi klik di tiap tab.
-class _CurvedAnimatedNavBar extends StatelessWidget {
-  const _CurvedAnimatedNavBar({
-    required this.currentIndex,
-    required this.onSelectTab,
-    required this.onTapCenter,
+class _NavItemMeta {
+  const _NavItemMeta({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    this.isPrimaryAction = false,
   });
 
-  final int currentIndex;
-  final ValueChanged<int> onSelectTab;
-  final VoidCallback onTapCenter;
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool isPrimaryAction;
+}
 
-  static const double _dockHeight = 84;
-  static const double _barTop = 18;
-  static const double _cornerRadius = 26;
-  static const double _orbTop = 6;
-  static const double _orbSize = 52;
-  static const double _orbCenterY = _orbTop + (_orbSize / 2); // 32.0 persis
+/// Navbar bawah bergaya *sliding curved dock*:
+/// lengkungan cembung di latar + bulatan terang belakang ikon meluncur mulus
+/// berpindah mengikuti tombol mana pun yang diklik (Beranda, Aktivitas, CATAT, Statistik, Profil).
+class _SlidingCurvedNavBar extends StatelessWidget {
+  const _SlidingCurvedNavBar({
+    required this.activeSlot,
+    required this.onTapSlot,
+  });
+
+  final int activeSlot;
+  final ValueChanged<int> onTapSlot;
+
+  static const double _dockHeight = 86;
+  static const double _barTop = 20;
+  static const double _cornerRadius = 24;
+  static const double _sidePad = 8;
+  static const double _orbTop = 7;
+  static const double _orbSize = 48;
+  static const double _orbCenterY = _orbTop + (_orbSize / 2); // 31.0 persis
+
+  static const List<_NavItemMeta> _items = [
+    _NavItemMeta(
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: 'Beranda',
+    ),
+    _NavItemMeta(
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet_rounded,
+      label: 'Aktivitas',
+    ),
+    _NavItemMeta(
+      icon: Icons.edit_note_rounded,
+      activeIcon: Icons.edit_note_rounded,
+      label: 'CATAT',
+      isPrimaryAction: true,
+    ),
+    _NavItemMeta(
+      icon: Icons.bar_chart_outlined,
+      activeIcon: Icons.bar_chart_rounded,
+      label: 'Statistik',
+    ),
+    _NavItemMeta(
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Profil',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = context.accent;
 
-    // Latar dock menyesuaikan warna tema aktif (bukan hitam polos)
+    // Latar dock menyesuaikan warna tema aktif
     final dockTopColor = isDark
         ? Color.lerp(const Color(0xFF23232E), accent.primary, 0.34)!
         : Color.lerp(accent.primary, Colors.white, 0.06)!;
@@ -126,20 +208,41 @@ class _CurvedAnimatedNavBar extends StatelessWidget {
         ? Color.lerp(const Color(0xFF171720), accent.deep, 0.42)!
         : Color.lerp(accent.primary, accent.deep, 0.24)!;
     final rimColor = isDark
-        ? accent.darkAccent.withValues(alpha: 0.22)
+        ? accent.darkAccent.withValues(alpha: 0.24)
         : Colors.white.withValues(alpha: accent.isLightForeground ? 0.24 : 0.44);
     final dockShadowColor = isDark
-        ? Colors.black.withValues(alpha: 0.48)
-        : accent.deep.withValues(alpha: 0.28);
+        ? Colors.black.withValues(alpha: 0.46)
+        : accent.deep.withValues(alpha: 0.26);
 
-    final activeFg = isDark ? Colors.white : accent.onPrimary;
-    final inactiveFg = activeFg.withValues(alpha: isDark ? 0.56 : 0.60);
-    final tabGlowBg = isDark
-        ? accent.darkAccent.withValues(alpha: 0.22)
-        : (accent.isLightForeground
-            ? Colors.white.withValues(alpha: 0.20)
-            : Colors.white.withValues(alpha: 0.38));
-    final indicatorColor = isDark ? accent.darkAccent : accent.onPrimary;
+    final activeLabelColor = isDark ? Colors.white : accent.onPrimary;
+    final inactiveColor = activeLabelColor.withValues(alpha: isDark ? 0.62 : 0.68);
+
+    // Warna bulatan meluncur & ikon aktif di dalamnya (selalu cerah, bukan hitam)
+    final List<Color> orbGradient;
+    final Color orbIconColor;
+    final Color orbBorderColor;
+    final Color orbShadowColor;
+    final Color orbAuraColor;
+
+    if (isDark) {
+      orbGradient = [
+        Color.lerp(accent.primary, Colors.white, 0.20)!,
+        accent.primary,
+        accent.deep,
+      ];
+      orbIconColor = accent.onPrimary;
+      orbBorderColor = Colors.white.withValues(alpha: 0.30);
+      orbShadowColor = accent.primary.withValues(alpha: 0.45);
+      orbAuraColor = accent.primary.withValues(alpha: 0.22);
+    } else {
+      orbGradient = [Colors.white, accent.soft];
+      orbIconColor = accent.deep;
+      orbBorderColor = Colors.white;
+      orbShadowColor = accent.deep.withValues(alpha: 0.26);
+      orbAuraColor = Colors.white.withValues(
+        alpha: accent.isLightForeground ? 0.18 : 0.30,
+      );
+    }
 
     return SafeArea(
       top: false,
@@ -147,107 +250,99 @@ class _CurvedAnimatedNavBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: SizedBox(
           height: _dockHeight,
-          child: Stack(
-            alignment: Alignment.bottomCenter,
-            clipBehavior: Clip.none,
-            children: [
-              // Bentuk dock melengkung cembung ke atas di bagian tengah
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _CurvedDockPainter(
-                      topColor: dockTopColor,
-                      bottomColor: dockBottomColor,
-                      rimColor: rimColor,
-                      shadowColor: dockShadowColor,
-                      orbCenterY: _orbCenterY,
-                      orbHighlightColor: isDark
-                          ? accent.primary.withValues(alpha: 0.22)
-                          : (accent.isLightForeground
-                              ? Colors.white.withValues(alpha: 0.16)
-                              : Colors.black.withValues(alpha: 0.08)),
-                      barTop: _barTop,
-                      cornerRadius: _cornerRadius,
-                    ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final dockWidth = constraints.maxWidth;
+              final usableWidth = dockWidth - (_sidePad * 2);
+              final slotWidth = usableWidth / _items.length;
+
+              return TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: activeSlot.toDouble()),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutCubic,
+                builder: (context, animatedSlot, child) {
+                  final centerX =
+                      _sidePad + (animatedSlot + 0.5) * slotWidth;
+
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // 1. Latar dock melengkung yang bukitnya ikut meluncur ke slot aktif
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _SlidingCurvedDockPainter(
+                            hillCenterX: centerX,
+                            orbCenterY: _orbCenterY,
+                            barTop: _barTop,
+                            cornerRadius: _cornerRadius,
+                            topColor: dockTopColor,
+                            bottomColor: dockBottomColor,
+                            rimColor: rimColor,
+                            shadowColor: dockShadowColor,
+                            orbAuraColor: orbAuraColor,
+                          ),
+                        ),
+                      ),
+
+                      // 2. Bulatan bercahaya di belakang ikon aktif yang ikut berpindah mulus
+                      Positioned(
+                        top: _orbTop,
+                        left: centerX - (_orbSize / 2),
+                        child: IgnorePointer(
+                          child: Container(
+                            width: _orbSize,
+                            height: _orbSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: orbGradient,
+                              ),
+                              border: Border.all(
+                                color: orbBorderColor,
+                                width: 1.6,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: orbShadowColor,
+                                  blurRadius: 11,
+                                  spreadRadius: 0,
+                                  offset: Offset.zero,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // 3. Kelima tombol interaktif (Beranda, Aktivitas, CATAT, Statistik, Profil)
+                      child!,
+                    ],
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _sidePad),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Expanded(
+                          child: _SlidingNavSlot(
+                            item: _items[i],
+                            isSelected: activeSlot == i,
+                            orbTop: _orbTop,
+                            orbSize: _orbSize,
+                            activeIconColor: orbIconColor,
+                            activeLabelColor: activeLabelColor,
+                            inactiveColor: inactiveColor,
+                            onTap: () => onTapSlot(i),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-
-              // 4 Tab Navigasi Kiri & Kanan (masing-masing punya glow tepat di tengah ikon)
-              Positioned(
-                top: _barTop,
-                left: 6,
-                right: 6,
-                bottom: 0,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _AnimatedCurvedNavTab(
-                        icon: Icons.home_outlined,
-                        activeIcon: Icons.home_rounded,
-                        label: 'Beranda',
-                        isSelected: currentIndex == 0,
-                        activeColor: activeFg,
-                        inactiveColor: inactiveFg,
-                        glowColor: tabGlowBg,
-                        indicatorColor: indicatorColor,
-                        onTap: () => onSelectTab(0),
-                      ),
-                    ),
-                    Expanded(
-                      child: _AnimatedCurvedNavTab(
-                        icon: Icons.account_balance_wallet_outlined,
-                        activeIcon: Icons.account_balance_wallet_rounded,
-                        label: 'Aktivitas',
-                        isSelected: currentIndex == 1,
-                        activeColor: activeFg,
-                        inactiveColor: inactiveFg,
-                        glowColor: tabGlowBg,
-                        indicatorColor: indicatorColor,
-                        onTap: () => onSelectTab(1),
-                      ),
-                    ),
-                    const SizedBox(width: 78),
-                    Expanded(
-                      child: _AnimatedCurvedNavTab(
-                        icon: Icons.bar_chart_outlined,
-                        activeIcon: Icons.bar_chart_rounded,
-                        label: 'Statistik',
-                        isSelected: currentIndex == 2,
-                        activeColor: activeFg,
-                        inactiveColor: inactiveFg,
-                        glowColor: tabGlowBg,
-                        indicatorColor: indicatorColor,
-                        onTap: () => onSelectTab(2),
-                      ),
-                    ),
-                    Expanded(
-                      child: _AnimatedCurvedNavTab(
-                        icon: Icons.person_outline_rounded,
-                        activeIcon: Icons.person_rounded,
-                        label: 'Profil',
-                        isSelected: currentIndex == 3,
-                        activeColor: activeFg,
-                        inactiveColor: inactiveFg,
-                        glowColor: tabGlowBg,
-                        indicatorColor: indicatorColor,
-                        onTap: () => onSelectTab(3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Tombol bulat tengah CATAT berada persis konsentris di dalam bukit lengkung
-              Positioned(
-                top: _orbTop,
-                child: _AnimatedCenterOrbButton(
-                  size: _orbSize,
-                  labelColor: activeFg,
-                  onTap: onTapCenter,
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -255,56 +350,89 @@ class _CurvedAnimatedNavBar extends StatelessWidget {
   }
 }
 
-class _CurvedDockPainter extends CustomPainter {
-  const _CurvedDockPainter({
+/// Melukis bentuk *floating dock* dengan bukit lengkung lembut (raised-cosine wave)
+/// yang bebas patah di semua posisi mulai dari slot paling kiri hingga paling kanan.
+class _SlidingCurvedDockPainter extends CustomPainter {
+  const _SlidingCurvedDockPainter({
+    required this.hillCenterX,
+    required this.orbCenterY,
+    required this.barTop,
+    required this.cornerRadius,
     required this.topColor,
     required this.bottomColor,
     required this.rimColor,
     required this.shadowColor,
-    required this.orbCenterY,
-    required this.orbHighlightColor,
-    required this.barTop,
-    required this.cornerRadius,
+    required this.orbAuraColor,
   });
 
+  final double hillCenterX;
+  final double orbCenterY;
+  final double barTop;
+  final double cornerRadius;
   final Color topColor;
   final Color bottomColor;
   final Color rimColor;
   final Color shadowColor;
-  final double orbCenterY;
-  final Color orbHighlightColor;
-  final double barTop;
-  final double cornerRadius;
+  final Color orbAuraColor;
+
+  static const double _hillHalfWidth = 48.0;
+
+  double _topY(double x) {
+    final dx = (x - hillCenterX).abs();
+    if (dx >= _hillHalfWidth) return barTop;
+    final bump = 0.5 * (1.0 + math.cos(math.pi * dx / _hillHalfWidth));
+    return barTop * (1.0 - bump);
+  }
 
   Path _buildDockPath(Size size) {
     final w = size.width;
     final h = size.height;
-    final cx = w / 2;
     final r = cornerRadius;
-    const hillHalfWidth = 56.0;
 
-    return Path()
-      ..moveTo(r, barTop)
-      ..lineTo(cx - hillHalfWidth, barTop)
-      // Lengkungan mulus simetris naik ke puncak bukit tengah (konsentris dengan tombol bulat)
-      ..cubicTo(cx - 38, barTop, cx - 31, 0, cx, 0)
-      ..cubicTo(cx + 31, 0, cx + 38, barTop, cx + hillHalfWidth, barTop)
-      ..lineTo(w - r, barTop)
-      ..quadraticBezierTo(w, barTop, w, barTop + r)
+    final leftStartY = _topY(r);
+    final rightEndY = _topY(w - r);
+
+    final path = Path()..moveTo(r, leftStartY);
+
+    // Garis atas dengan gelombang lengkung halus mengikuti hillCenterX
+    final bumpStart = (hillCenterX - _hillHalfWidth).clamp(r, w - r);
+    final bumpEnd = (hillCenterX + _hillHalfWidth).clamp(r, w - r);
+
+    if (bumpStart > r) {
+      path.lineTo(bumpStart, _topY(bumpStart));
+    }
+
+    const steps = 44;
+    if (bumpEnd > bumpStart) {
+      for (var i = 1; i <= steps; i++) {
+        final x = bumpStart + (bumpEnd - bumpStart) * (i / steps);
+        path.lineTo(x, _topY(x));
+      }
+    }
+
+    if (bumpEnd < w - r) {
+      path.lineTo(w - r, rightEndY);
+    }
+
+    // Sudut kanan atas -> kanan bawah -> kiri bawah -> kiri atas
+    path
+      ..quadraticBezierTo(w, rightEndY, w, rightEndY + r)
       ..lineTo(w, h - r)
       ..quadraticBezierTo(w, h, w - r, h)
       ..lineTo(r, h)
       ..quadraticBezierTo(0, h, 0, h - r)
-      ..lineTo(0, barTop + r)
-      ..quadraticBezierTo(0, barTop, r, barTop)
+      ..lineTo(0, leftStartY + r)
+      ..quadraticBezierTo(0, leftStartY, r, leftStartY)
       ..close();
+
+    return path;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = _buildDockPath(size);
 
-    // Bayangan lembut di bawah dock (menggunakan blur normal agar rata & halus)
+    // Bayangan lembut seragam di bawah dock
     final dropShadowPaint = Paint()
       ..color = shadowColor
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
@@ -313,7 +441,7 @@ class _CurvedDockPainter extends CustomPainter {
     canvas.drawPath(path, dropShadowPaint);
     canvas.restore();
 
-    // Isi latar dock bergradasi sesuai warna tema aktif
+    // Latar dock gradasi sesuai warna tema aktif
     final bgPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -322,22 +450,19 @@ class _CurvedDockPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawPath(path, bgPaint);
 
-    // Cincin bias lembut tepat konsentris di belakang tombol bulat tengah
+    // Cincin bias lembut tepat konsentris mengikuti bulatan yang meluncur
     canvas.save();
     canvas.clipPath(path);
-    final orbCenter = Offset(size.width / 2, orbCenterY);
-    final ringPaint = Paint()
+    final orbCenter = Offset(hillCenterX, orbCenterY);
+    final auraPaint = Paint()
       ..shader = RadialGradient(
-        colors: [
-          orbHighlightColor,
-          orbHighlightColor.withValues(alpha: 0.0),
-        ],
+        colors: [orbAuraColor, orbAuraColor.withValues(alpha: 0.0)],
         stops: const [0.45, 1.0],
-      ).createShader(Rect.fromCircle(center: orbCenter, radius: 36));
-    canvas.drawCircle(orbCenter, 36, ringPaint);
+      ).createShader(Rect.fromCircle(center: orbCenter, radius: 34));
+    canvas.drawCircle(orbCenter, 34, auraPaint);
     canvas.restore();
 
-    // Garis kilau tipis mengikuti siluet lengkungan
+    // Garis kilau halus mengikuti siluet gelombang
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
@@ -346,190 +471,45 @@ class _CurvedDockPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CurvedDockPainter oldDelegate) {
-    return oldDelegate.topColor != topColor ||
+  bool shouldRepaint(covariant _SlidingCurvedDockPainter oldDelegate) {
+    return (oldDelegate.hillCenterX - hillCenterX).abs() > 0.05 ||
+        oldDelegate.topColor != topColor ||
         oldDelegate.bottomColor != bottomColor ||
         oldDelegate.rimColor != rimColor ||
         oldDelegate.shadowColor != shadowColor ||
-        oldDelegate.orbHighlightColor != orbHighlightColor;
+        oldDelegate.orbAuraColor != orbAuraColor;
   }
 }
 
-class _AnimatedCenterOrbButton extends StatefulWidget {
-  const _AnimatedCenterOrbButton({
-    required this.size,
-    required this.labelColor,
-    required this.onTap,
-  });
-
-  final double size;
-  final Color labelColor;
-  final VoidCallback onTap;
-
-  @override
-  State<_AnimatedCenterOrbButton> createState() =>
-      _AnimatedCenterOrbButtonState();
-}
-
-class _AnimatedCenterOrbButtonState extends State<_AnimatedCenterOrbButton>
-    with SingleTickerProviderStateMixin {
-  bool _isPressed = false;
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseScale;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _pulseScale = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.11)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 45,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.11, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 55,
-      ),
-    ]).animate(_pulseController);
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  void _handleTap() {
-    HapticFeedback.lightImpact();
-    _pulseController.forward(from: 0);
-    widget.onTap();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = context.accent;
-
-    // Tombol bulat tengah selalu cerah & selaras warna tema (tanpa bulatan hitam):
-    // - Mode Gelap: bulat warna tema aktif bercahaya
-    // - Mode Terang: bulat putih lembut bernuansa tema + ikon warna pekat tema aktif
-    final List<Color> orbGradient;
-    final Color iconColor;
-    final Color borderColor;
-    final Color glowColor;
-
-    if (isDark) {
-      orbGradient = [
-        Color.lerp(accent.primary, Colors.white, 0.20)!,
-        accent.primary,
-        accent.deep,
-      ];
-      iconColor = accent.onPrimary;
-      borderColor = Colors.white.withValues(alpha: 0.28);
-      glowColor = accent.primary.withValues(alpha: _isPressed ? 0.58 : 0.42);
-    } else {
-      orbGradient = [Colors.white, accent.soft];
-      iconColor = accent.deep;
-      borderColor = Colors.white;
-      glowColor = accent.deep.withValues(alpha: _isPressed ? 0.34 : 0.24);
-    }
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
-      onTap: _handleTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedScale(
-            scale: _isPressed ? 0.89 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            child: ScaleTransition(
-              scale: _pulseScale,
-              child: Container(
-                width: widget.size,
-                height: widget.size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: orbGradient,
-                  ),
-                  border: Border.all(color: borderColor, width: 1.6),
-                  boxShadow: [
-                    // Bayangan tepat konsentris (Offset.zero) agar pas di sekeliling tombol bulat
-                    BoxShadow(
-                      color: glowColor,
-                      blurRadius: _isPressed ? 14 : 10,
-                      spreadRadius: 0,
-                      offset: Offset.zero,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.edit_note_rounded,
-                  size: 26,
-                  color: iconColor,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'CATAT',
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.6,
-              color: widget.labelColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AnimatedCurvedNavTab extends StatefulWidget {
-  const _AnimatedCurvedNavTab({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
+class _SlidingNavSlot extends StatefulWidget {
+  const _SlidingNavSlot({
+    required this.item,
     required this.isSelected,
-    required this.activeColor,
+    required this.orbTop,
+    required this.orbSize,
+    required this.activeIconColor,
+    required this.activeLabelColor,
     required this.inactiveColor,
-    required this.glowColor,
-    required this.indicatorColor,
     required this.onTap,
   });
 
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
+  final _NavItemMeta item;
   final bool isSelected;
-  final Color activeColor;
+  final double orbTop;
+  final double orbSize;
+  final Color activeIconColor;
+  final Color activeLabelColor;
   final Color inactiveColor;
-  final Color glowColor;
-  final Color indicatorColor;
   final VoidCallback onTap;
 
   @override
-  State<_AnimatedCurvedNavTab> createState() => _AnimatedCurvedNavTabState();
+  State<_SlidingNavSlot> createState() => _SlidingNavSlotState();
 }
 
-class _AnimatedCurvedNavTabState extends State<_AnimatedCurvedNavTab>
+class _SlidingNavSlotState extends State<_SlidingNavSlot>
     with SingleTickerProviderStateMixin {
   late final AnimationController _bounceController;
-  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _bounceScale;
   bool _isPressed = false;
 
   @override
@@ -539,27 +519,27 @@ class _AnimatedCurvedNavTabState extends State<_AnimatedCurvedNavTab>
       vsync: this,
       duration: const Duration(milliseconds: 360),
     );
-    _scaleAnimation = TweenSequence<double>([
+    _bounceScale = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 0.85)
+        tween: Tween<double>(begin: 1.0, end: 0.84)
             .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 22,
+        weight: 24,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0.85, end: 1.16)
+        tween: Tween<double>(begin: 0.84, end: 1.18)
             .chain(CurveTween(curve: Curves.easeOutCubic)),
         weight: 42,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.16, end: 1.0)
+        tween: Tween<double>(begin: 1.18, end: 1.0)
             .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 36,
+        weight: 34,
       ),
     ]).animate(_bounceController);
   }
 
   @override
-  void didUpdateWidget(covariant _AnimatedCurvedNavTab oldWidget) {
+  void didUpdateWidget(covariant _SlidingNavSlot oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isSelected && widget.isSelected) {
       _bounceController.forward(from: 0);
@@ -574,100 +554,85 @@ class _AnimatedCurvedNavTabState extends State<_AnimatedCurvedNavTab>
 
   @override
   Widget build(BuildContext context) {
+    final isSelected = widget.isSelected;
+    final isCatat = widget.item.isPrimaryAction;
+
+    final iconColor = isSelected
+        ? widget.activeIconColor
+        : (isCatat ? widget.activeLabelColor : widget.inactiveColor);
+    final labelColor = isSelected
+        ? widget.activeLabelColor
+        : (isCatat ? widget.activeLabelColor : widget.inactiveColor);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: () {
-        if (widget.isSelected) {
-          _bounceController.forward(from: 0);
-        }
+        _bounceController.forward(from: 0);
         widget.onTap();
       },
       child: AnimatedScale(
-        scale: _isPressed ? 0.91 : 1.0,
+        scale: _isPressed ? 0.90 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            // Ikon + pil cahaya tepat di tengah (100% simetris di semua ukuran layar)
-            SizedBox(
-              width: 44,
-              height: 30,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 220),
-                    opacity: widget.isSelected ? 1.0 : 0.0,
-                    child: AnimatedScale(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      scale: widget.isSelected ? 1.0 : 0.6,
-                      child: Container(
-                        width: 42,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: widget.glowColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) => ScaleTransition(
-                        scale: Tween<double>(begin: 0.78, end: 1.0).animate(
-                          CurvedAnimation(
-                            parent: animation,
-                            curve: Curves.easeOutBack,
-                          ),
-                        ),
-                        child: FadeTransition(opacity: animation, child: child),
-                      ),
-                      child: Icon(
-                        widget.isSelected ? widget.activeIcon : widget.icon,
-                        key: ValueKey(widget.isSelected),
-                        size: 22,
-                        color: widget.isSelected
-                            ? widget.activeColor
-                            : widget.inactiveColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 2),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight:
-                    widget.isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: widget.isSelected
-                    ? widget.activeColor
-                    : widget.inactiveColor,
-              ),
-              child: Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
+            // Ikon naik presis ke pusat bulatan (top: orbTop, height: orbSize) saat aktif
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 320),
               curve: Curves.easeOutCubic,
-              width: widget.isSelected ? 18 : 0,
-              height: 3,
-              decoration: BoxDecoration(
-                color: widget.indicatorColor,
-                borderRadius: BorderRadius.circular(999),
+              top: isSelected ? widget.orbTop : 27,
+              left: 0,
+              right: 0,
+              height: isSelected ? widget.orbSize : 30,
+              child: Center(
+                child: ScaleTransition(
+                  scale: _bounceScale,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: Tween<double>(begin: 0.78, end: 1.0).animate(
+                        CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutBack,
+                        ),
+                      ),
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      isSelected ? widget.item.activeIcon : widget.item.icon,
+                      key: ValueKey('${widget.item.label}_$isSelected'),
+                      size: isSelected ? 25 : (isCatat ? 24 : 22),
+                      color: iconColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Label sejajar rapi di bagian bawah dock
+            Positioned(
+              left: 2,
+              right: 2,
+              bottom: 10,
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 220),
+                style: TextStyle(
+                  fontSize: isCatat ? 10 : 10.5,
+                  fontWeight: isSelected || isCatat
+                      ? FontWeight.w800
+                      : FontWeight.w600,
+                  letterSpacing: isCatat ? 0.4 : 0.0,
+                  color: labelColor,
+                ),
+                child: Text(
+                  widget.item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ],
