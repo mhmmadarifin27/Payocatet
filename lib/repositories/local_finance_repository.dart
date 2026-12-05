@@ -114,7 +114,7 @@ class LocalFinanceRepository implements FinanceRepository {
         ? transaction.copyWith(
             id: _uuid.v4(),
             date: Formatters.stripTime(transaction.date),
-            createdAt: DateTime.now(),
+            createdAt: transaction.createdAt ?? DateTime.now(),
           )
         : transaction.copyWith(
             date: Formatters.stripTime(transaction.date),

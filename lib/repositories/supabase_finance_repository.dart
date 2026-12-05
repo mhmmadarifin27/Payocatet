@@ -255,6 +255,9 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
     // Menggunakan upsert agar mendukung Edit maupun Urungkan (Undo) setelah hapus
     data['id'] = transaction.id;
+    if (transaction.createdAt != null) {
+      data['created_at'] = transaction.createdAt!.toUtc().toIso8601String();
+    }
     final upserted =
         await _client.from('transactions').upsert(data).select().single();
     return TransactionModel.fromJson(upserted);

@@ -353,7 +353,8 @@ class ReceiptParser {
     required String? merchant,
     required List<CategoryModel> categories,
   }) {
-    final hay = '${merchant ?? ''} $fullText'.toLowerCase();
+    final merchantText = (merchant ?? '').toLowerCase();
+    final fullLower = fullText.toLowerCase();
 
     final rules = <(RegExp, String, List<String>)>[
       (
@@ -407,19 +408,25 @@ class ReceiptParser {
       ),
     ];
 
-    for (final (pattern, defaultId, nameHints) in rules) {
-      if (!pattern.hasMatch(hay)) continue;
-      if (categories.isEmpty) return defaultId;
-      for (final cat in categories) {
-        if (cat.id == defaultId) return cat.id;
-      }
-      for (final cat in categories) {
-        final lowerName = cat.name.toLowerCase();
-        if (nameHints.any((h) => lowerName.contains(h))) {
-          return cat.id;
+    String? matchIn(String haystack) {
+      if (haystack.isEmpty) return null;
+      for (final (pattern, defaultId, nameHints) in rules) {
+        if (!pattern.hasMatch(haystack)) continue;
+        if (categories.isEmpty) return defaultId;
+        for (final cat in categories) {
+          if (cat.id == defaultId) return cat.id;
+        }
+        for (final cat in categories) {
+          final lowerName = cat.name.toLowerCase();
+          if (nameHints.any((h) => lowerName.contains(h))) {
+            return cat.id;
+          }
         }
       }
+      return null;
     }
-    return null;
+
+    // Prioritaskan nama merchant dulu (mis. Indomaret beli roti tetap masuk Belanja)
+    return matchIn(merchantText) ?? matchIn(fullLower);
   }
 }
