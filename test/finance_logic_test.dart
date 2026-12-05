@@ -155,6 +155,137 @@ Total Bayar        25.000
       expect(result.totalAmount, 25000);
       expect(result.suggestedCategoryId, DefaultCategories.expFoodId);
     });
+
+    test('rekonstruksi baris 2D ML Kit menyatukan kolom kiri dan kanan yang terpisah blok', () {
+      // Simulasi output ML Kit yang memecah label kiri & angka kanan jadi 2 blok terpisah
+      final spans = <ReceiptTextSpan>[
+        const ReceiptTextSpan(
+          text: 'PT. SUMBER ALFARIA TRIJAYA TBK',
+          left: 20,
+          top: 10,
+          right: 360,
+          bottom: 32,
+        ),
+        const ReceiptTextSpan(
+          text: '03/12/2026 14:22',
+          left: 20,
+          top: 42,
+          right: 200,
+          bottom: 62,
+        ),
+        // Blok kiri (label)
+        const ReceiptTextSpan(
+          text: 'SUBTOTAL',
+          left: 20,
+          top: 120,
+          right: 120,
+          bottom: 142,
+        ),
+        const ReceiptTextSpan(
+          text: 'TOTAL BELANJA',
+          left: 20,
+          top: 152,
+          right: 160,
+          bottom: 174,
+        ),
+        const ReceiptTextSpan(
+          text: 'TUNAI',
+          left: 20,
+          top: 184,
+          right: 100,
+          bottom: 206,
+        ),
+        const ReceiptTextSpan(
+          text: 'KEMBALI',
+          left: 20,
+          top: 216,
+          right: 110,
+          bottom: 238,
+        ),
+        // Blok kanan (angka) dikirim di urutan terpisah
+        const ReceiptTextSpan(
+          text: '45.000',
+          left: 280,
+          top: 121,
+          right: 360,
+          bottom: 143,
+        ),
+        const ReceiptTextSpan(
+          text: '47.500',
+          left: 280,
+          top: 153,
+          right: 360,
+          bottom: 175,
+        ),
+        const ReceiptTextSpan(
+          text: '50.000',
+          left: 280,
+          top: 185,
+          right: 360,
+          bottom: 207,
+        ),
+        const ReceiptTextSpan(
+          text: '2.500',
+          left: 290,
+          top: 217,
+          right: 360,
+          bottom: 239,
+        ),
+      ];
+
+      final result = ReceiptParser.parseSpans(
+        spans,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.merchantName, 'Alfamart');
+      expect(result.totalAmount, 47500);
+      expect(result.mathVerified, isTrue);
+      expect(result.confidence, ReceiptScanConfidence.high);
+      expect(result.suggestedCategoryId, DefaultCategories.expShoppingId);
+      expect(result.amountCandidates, contains(47500));
+    });
+
+    test('memperbaiki typo OCR (O->0, akhiran ,-, spasi ribuan) & mengabaikan TOTAL HEMAT/ITEM', () {
+      const sample = '''
+PT. INDOMARCO PRISMATAMA
+TOTAL ITEM   3
+TOTAL HEMAT  5.000
+HARGA JUAL   Rp 47.5OO,-
+TUNAI        Rp 50 000
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.merchantName, 'Indomaret');
+      expect(result.totalAmount, 47500);
+      expect(result.suggestedCategoryId, DefaultCategories.expShoppingId);
+    });
+
+    test('memulihkan total asli lewat rumus Tunai - Kembalian saat tulisan TOTAL buram', () {
+      const sample = '''
+Warteg Bahari
+Ayam Goreng      20.000
+Es Teh            5.000
+T0T#L            buram
+TUNAI           100.000
+KEMBALI          32.500
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      // 100.000 - 32.500 = 67.500 (TIDAK salah mengambil 100.000 uang tunai!)
+      expect(result.totalAmount, 67500);
+      expect(result.mathVerified, isTrue);
+      expect(result.confidence, ReceiptScanConfidence.high);
+    });
   });
 
   group('RecurringDateHelper', () {

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application_1/core/constants/app_theme_palette.dart';
 import 'package:flutter_application_1/core/constants/default_categories.dart';
 import 'package:flutter_application_1/core/utils/formatters.dart';
+import 'package:flutter_application_1/core/utils/receipt_parser.dart';
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/models/transaction_model.dart';
 import 'package:flutter_application_1/models/transaction_type.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_application_1/screens/auth_screen.dart';
 import 'package:flutter_application_1/screens/splash_screen.dart';
 import 'package:flutter_application_1/services/notification_service.dart';
 import 'package:flutter_application_1/widgets/payocatet_brand.dart';
+import 'package:flutter_application_1/widgets/receipt_scan_review_sheet.dart';
 
 void main() {
   testWidgets('Beranda Super-App PayoCatet tampil rapi dan input via CATAT berhasil', (
@@ -855,6 +857,81 @@ void main() {
       expect(find.text('Scan Nota / Struk'), findsOneWidget);
       expect(find.byKey(const ValueKey('scan_source_camera')), findsOneWidget);
       expect(find.byKey(const ValueKey('scan_source_gallery')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ReceiptScanReviewSheet menampilkan badge Terverifikasi, pilihan kandidat nominal 1-ketuk, dan teks asli struk',
+    (WidgetTester tester) async {
+      final defaultExpenses = DefaultCategories.createDefaults()
+          .where((c) => c.type == TransactionType.expense)
+          .toList();
+      final sampleResult = ReceiptScanResult(
+        rawText: 'ALFAMART\nTOTAL BELANJA   47.500\nTUNAI   50.000\nKEMBALI   2.500',
+        totalAmount: 47500,
+        merchantName: 'Alfamart',
+        date: DateTime(2026, 12, 3),
+        suggestedCategoryId: DefaultCategories.expShoppingId,
+        suggestedPaymentMethod: 'Tunai',
+        amountCandidates: const [47500, 45000, 50000],
+        confidence: ReceiptScanConfidence.high,
+        mathVerified: true,
+      );
+
+      ReceiptScanReviewDecision? decision;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    decision = await showReceiptScanReviewSheet(
+                      ctx,
+                      result: sampleResult,
+                      activeExpenseCategories: defaultExpenses,
+                    );
+                  },
+                  child: const Text('Buka Review'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Buka Review'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hasil Scan Nota'), findsOneWidget);
+      expect(find.text('Terverifikasi'), findsOneWidget);
+      expect(
+        find.text('Cocok dengan perhitungan Tunai − Kembalian'),
+        findsOneWidget,
+      );
+      expect(find.text('Alfamart'), findsOneWidget);
+
+      // Pilih kandidat nominal alternatif 1-ketuk (Rp 45.000)
+      await tester.tap(find.byKey(const ValueKey('scan_candidate_45000')));
+      await tester.pumpAndSettle();
+
+      final reviewAmountWidget = tester.widget<Text>(
+        find.byKey(const ValueKey('scan_review_amount')),
+      );
+      expect(reviewAmountWidget.data, 'Rp 45.000');
+
+      // Buka pratinjau teks asli struk
+      await tester.tap(find.byKey(const ValueKey('scan_toggle_raw_text')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('TOTAL BELANJA'), findsOneWidget);
+
+      // Ketuk Gunakan Hasil -> mengembalikan nominal yang dipilih (45.000)
+      await tester.tap(find.byKey(const ValueKey('scan_apply_button')));
+      await tester.pumpAndSettle();
+
+      expect(decision?.acceptedResult?.totalAmount, 45000);
+      expect(decision?.acceptedResult?.merchantName, 'Alfamart');
     },
   );
 }

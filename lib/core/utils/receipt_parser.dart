@@ -1,6 +1,32 @@
+import 'dart:math' as math;
+
 import '../../models/category_model.dart';
 import '../constants/default_categories.dart';
 import '../constants/payment_methods.dart';
+
+/// Tingkat keyakinan pembacaan struk untuk memberi sinyal visual ke pengguna.
+enum ReceiptScanConfidence { high, medium, low }
+
+/// Representasi satu potongan baris teks beserta koordinat kotak pembatas (bounding box)
+/// dari ML Kit OCR agar kolom kiri & kanan struk bisa disatukan kembali secara akurat.
+class ReceiptTextSpan {
+  const ReceiptTextSpan({
+    required this.text,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final String text;
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  double get centerY => (top + bottom) / 2;
+  double get height => math.max(1.0, bottom - top);
+}
 
 /// Hasil pembacaan otomatis dari foto nota/struk belanja.
 class ReceiptScanResult {
@@ -11,6 +37,9 @@ class ReceiptScanResult {
     this.date,
     this.suggestedCategoryId,
     this.suggestedPaymentMethod,
+    this.amountCandidates = const [],
+    this.confidence = ReceiptScanConfidence.low,
+    this.mathVerified = false,
   });
 
   final String rawText;
@@ -20,12 +49,73 @@ class ReceiptScanResult {
   final String? suggestedCategoryId;
   final String? suggestedPaymentMethod;
 
+  /// Daftar kandidat nominal unik yang terbaca di struk (paling relevan di awal)
+  /// untuk pilihan cepat 1-ketuk di sheet review hasil scan.
+  final List<int> amountCandidates;
+
+  final ReceiptScanConfidence confidence;
+
+  /// True jika total terverifikasi atau dipulihkan dari rumus `Tunai - Kembalian`.
+  final bool mathVerified;
+
   bool get hasUsefulData =>
       (totalAmount != null && totalAmount! > 0) ||
-      (merchantName != null && merchantName!.trim().isNotEmpty);
+      (merchantName != null && merchantName!.trim().isNotEmpty) ||
+      amountCandidates.isNotEmpty;
+
+  ReceiptScanResult copyWith({
+    String? rawText,
+    int? totalAmount,
+    String? merchantName,
+    DateTime? date,
+    String? suggestedCategoryId,
+    String? suggestedPaymentMethod,
+    List<int>? amountCandidates,
+    ReceiptScanConfidence? confidence,
+    bool? mathVerified,
+  }) {
+    return ReceiptScanResult(
+      rawText: rawText ?? this.rawText,
+      totalAmount: totalAmount ?? this.totalAmount,
+      merchantName: merchantName ?? this.merchantName,
+      date: date ?? this.date,
+      suggestedCategoryId: suggestedCategoryId ?? this.suggestedCategoryId,
+      suggestedPaymentMethod:
+          suggestedPaymentMethod ?? this.suggestedPaymentMethod,
+      amountCandidates: amountCandidates ?? this.amountCandidates,
+      confidence: confidence ?? this.confidence,
+      mathVerified: mathVerified ?? this.mathVerified,
+    );
+  }
 }
 
-/// Parser teks struk belanja Indonesia (murni Dart, 100% offline & mudah diuji).
+class _VisualRow {
+  _VisualRow(ReceiptTextSpan first)
+      : spans = [first],
+        _sumCenterY = first.centerY,
+        _sumHeight = first.height,
+        top = first.top,
+        bottom = first.bottom;
+
+  final List<ReceiptTextSpan> spans;
+  double _sumCenterY;
+  double _sumHeight;
+  double top;
+  double bottom;
+
+  double get avgCenterY => _sumCenterY / spans.length;
+  double get avgHeight => _sumHeight / spans.length;
+
+  void add(ReceiptTextSpan span) {
+    spans.add(span);
+    _sumCenterY += span.centerY;
+    _sumHeight += span.height;
+    if (span.top < top) top = span.top;
+    if (span.bottom > bottom) bottom = span.bottom;
+  }
+}
+
+/// Parser teks struk belanja Indonesia v2 (murni Dart, 100% offline & mudah diuji).
 class ReceiptParser {
   ReceiptParser._();
 
@@ -69,6 +159,117 @@ class ReceiptParser {
     'december': 12,
   };
 
+  /// Pemetaan nama badan usaha di struk Indonesia menjadi nama toko yang akrab & rapi.
+  static final List<(RegExp, String)> _knownLegalMerchantAliases = [
+    (RegExp(r'\bindomarco\s+prismatama\b', caseSensitive: false), 'Indomaret'),
+    (
+      RegExp(r'\bsumber\s+alfaria\s+trijaya\b', caseSensitive: false),
+      'Alfamart',
+    ),
+    (RegExp(r'\bmidi\s+utama\s+indonesia\b', caseSensitive: false), 'Alfamidi'),
+    (RegExp(r'\blion\s+super\s+indo\b', caseSensitive: false), 'Super Indo'),
+    (RegExp(r'\btrans\s+retail\s+indonesia\b', caseSensitive: false), 'Transmart'),
+    (RegExp(r'\bmatahari\s+putra\s+prima\b', caseSensitive: false), 'Hypermart'),
+    (RegExp(r'\bfast\s+food\s+indonesia\b', caseSensitive: false), 'KFC'),
+    (RegExp(r'\brekso\s+nasional\s+food\b', caseSensitive: false), "McDonald's"),
+    (RegExp(r'\beka\s+bogainti\b', caseSensitive: false), 'HokBen'),
+    (RegExp(r'\bsari\s+coffee\s+indonesia\b', caseSensitive: false), 'Starbucks'),
+    (
+      RegExp(r'\bbumi\s+berkah\s+boga\b', caseSensitive: false),
+      'Kopi Kenangan',
+    ),
+    (
+      RegExp(r'\bpertamina\s+patra\s+niaga\b', caseSensitive: false),
+      'SPBU Pertamina',
+    ),
+  ];
+
+  /// Menggabungkan potongan baris ML Kit (yang sering terpecah antara kolom label kiri
+  /// dan kolom angka kanan) menjadi baris visual sejajar berdasarkan koordinat 2D.
+  static List<String> reconstructVisualLines(List<ReceiptTextSpan> spans) {
+    final cleaned = spans
+        .where((s) => s.text.trim().isNotEmpty)
+        .toList(growable: false);
+    if (cleaned.isEmpty) return const [];
+
+    final sorted = List<ReceiptTextSpan>.from(cleaned)
+      ..sort((a, b) {
+        final yCmp = a.centerY.compareTo(b.centerY);
+        if (yCmp != 0) return yCmp;
+        return a.left.compareTo(b.left);
+      });
+
+    final rows = <_VisualRow>[];
+    for (final span in sorted) {
+      _VisualRow? bestRow;
+      var bestDelta = double.infinity;
+
+      for (final row in rows) {
+        final deltaY = (span.centerY - row.avgCenterY).abs();
+        final maxH = math.max(row.avgHeight, span.height);
+        final minH = math.min(row.avgHeight, span.height);
+        final overlap =
+            math.min(span.bottom, row.bottom) - math.max(span.top, row.top);
+        final overlapRatio = minH > 0 ? overlap / minH : 0.0;
+
+        final sameRow = deltaY <= maxH * 0.58 || overlapRatio >= 0.45;
+        if (sameRow && deltaY < bestDelta) {
+          bestDelta = deltaY;
+          bestRow = row;
+        }
+      }
+
+      if (bestRow != null) {
+        bestRow.add(span);
+      } else {
+        rows.add(_VisualRow(span));
+      }
+    }
+
+    rows.sort((a, b) => a.avgCenterY.compareTo(b.avgCenterY));
+
+    final result = <String>[];
+    for (final row in rows) {
+      row.spans.sort((a, b) => a.left.compareTo(b.left));
+      final buffer = StringBuffer();
+      for (var i = 0; i < row.spans.length; i++) {
+        final piece = row.spans[i].text.trim();
+        if (piece.isEmpty) continue;
+        if (buffer.isNotEmpty) {
+          final prev = row.spans[i - 1];
+          final gap = row.spans[i].left - prev.right;
+          buffer.write(gap > row.avgHeight * 0.8 ? '   ' : ' ');
+        }
+        buffer.write(piece);
+      }
+      final line = buffer.toString().trim();
+      if (line.isNotEmpty) result.add(line);
+    }
+    return result;
+  }
+
+  /// Parsing langsung dari daftar `ReceiptTextSpan` berkoordinat 2D (rekomendasi utama untuk ML Kit).
+  static ReceiptScanResult parseSpans(
+    List<ReceiptTextSpan> spans, {
+    String fallbackRawText = '',
+    List<CategoryModel> activeExpenseCategories = const [],
+    DateTime? referenceNow,
+  }) {
+    final visualLines = reconstructVisualLines(spans);
+    if (visualLines.isEmpty) {
+      return parse(
+        fallbackRawText,
+        activeExpenseCategories: activeExpenseCategories,
+        referenceNow: referenceNow,
+      );
+    }
+    return parse(
+      visualLines.join('\n'),
+      activeExpenseCategories: activeExpenseCategories,
+      referenceNow: referenceNow,
+    );
+  }
+
   static ReceiptScanResult parse(
     String rawText, {
     List<CategoryModel> activeExpenseCategories = const [],
@@ -85,7 +286,7 @@ class ReceiptParser {
         .where((l) => l.isNotEmpty)
         .toList(growable: false);
 
-    final total = _extractTotal(lines);
+    final totalAnalysis = _analyzeTotals(lines);
     final merchant = _extractMerchant(lines);
     final date = _extractDate(normalized, referenceNow: referenceNow);
     final paymentMethod = _extractPaymentMethod(normalized);
@@ -95,51 +296,107 @@ class ReceiptParser {
       categories: activeExpenseCategories,
     );
 
+    final confidence = _computeConfidence(
+      matchedTier: totalAnalysis.matchedTier,
+      mathVerified: totalAnalysis.mathVerified,
+      hasMerchant: merchant != null && merchant.isNotEmpty,
+      hasDate: date != null,
+    );
+
     return ReceiptScanResult(
       rawText: normalized,
-      totalAmount: total,
+      totalAmount: totalAnalysis.total,
       merchantName: merchant,
       date: date,
       suggestedCategoryId: categoryId,
       suggestedPaymentMethod: paymentMethod,
+      amountCandidates: totalAnalysis.candidates,
+      confidence: confidence,
+      mathVerified: totalAnalysis.mathVerified,
     );
   }
 
-  static int? _extractTotal(List<String> lines) {
+  static ReceiptScanConfidence _computeConfidence({
+    required int matchedTier,
+    required bool mathVerified,
+    required bool hasMerchant,
+    required bool hasDate,
+  }) {
+    if (mathVerified || (matchedTier == 1) || (matchedTier == 2 && (hasMerchant || hasDate))) {
+      return ReceiptScanConfidence.high;
+    }
+    if (matchedTier == 2 || matchedTier == 3 || matchedTier == 4) {
+      return ReceiptScanConfidence.medium;
+    }
+    return ReceiptScanConfidence.low;
+  }
+
+  static ({
+    int? total,
+    int matchedTier,
+    bool mathVerified,
+    List<int> candidates,
+  }) _analyzeTotals(List<String> lines) {
     final tier1Keywords = RegExp(
-      r'\b(grand\s*total|total\s*bayar|total\s*belanja|total\s*tagihan|total\s*pembayaran|total\s*harga|total\s*akhir|jumlah\s*bayar|net\s*total|amount\s*due|total\s*transaksi)\b',
+      r'\b(grand\s*total|total\s*bayar|total\s*belanja|total\s*tagihan|total\s*pembayaran|total\s*harga|total\s*akhir|total\s*bersih|total\s*dibayar|total\s*transaksi|total\s*keseluruhan|jumlah\s*bayar|net\s*total|amount\s*due|harga\s*jual|nominal\s*transaksi|nominal\s*pembayaran)\b',
       caseSensitive: false,
     );
     final tier2Keywords = RegExp(
-      r'\b(total|jumlah|tagihan|harga\s*jual|harus\s*dibayar)\b',
+      r'\b(total|ttl|jumlah|jml|tagihan|harus\s*dibayar|nominal)\b',
       caseSensitive: false,
     );
-    final tier3PaymentKeywords = RegExp(
-      r'\b(qris|gopay|ovo|dana|shopeepay|debit|kredit|transfer|bayar|tunai|cash)\b',
+    final nonTotalTotalLine = RegExp(
+      r'\b(total\s*(item|qty|pcs|barang|diskon|discount|hemat|potongan|poin|point|ppn|pajak|kembali|kembalian)|sub\s*total|subtotal)\b',
+      caseSensitive: false,
+    );
+    final cashTenderedKeywords = RegExp(
+      r'\b(uang\s*tunai|bayar\s*tunai|tunai|cash|dibayar)\b',
+      caseSensitive: false,
+    );
+    final changeKeywords = RegExp(
+      r'\b(kembalian|kembali|change|susuk)\b',
+      caseSensitive: false,
+    );
+    // Pembayaran non-tunai selalu persis sebesar total transaksi
+    final digitalPaymentKeywords = RegExp(
+      r'\b(qris|gopay|ovo|dana|shopeepay|linkaja|debit|kredit|transfer|edc|bca|bri|bni|mandiri|non\s*tunai)\b',
       caseSensitive: false,
     );
     final excludeLine = RegExp(
-      r'\b(sub\s*total|subtotal|kembali|kembalian|change|diskon|discount|hemat|potongan|ppn|tax|pajak|service|qty|item|pcs|poin|point|saldo|telp|phone|hp|wa|npwp|no\.?\s*struk|ref|invoice|kode|id\s*transaksi)\b',
+      r'\b(sub\s*total|subtotal|kembali|kembalian|change|diskon|discount|hemat|potongan|ppn|dpp|tax|pajak|service|qty|item|pcs|poin|point|saldo|telp|tlp|phone|hp|wa|npwp|no\.?\s*struk|ref|invoice|kode|id\s*transaksi|kasir|member)\b',
       caseSensitive: false,
     );
 
-    int? findBestInTier(RegExp keywordPattern, {bool allowNextLine = true}) {
+    int? findBestInTier(
+      RegExp keywordPattern, {
+      bool allowNextLine = true,
+      bool skipCashLines = true,
+    }) {
       int? best;
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         if (!keywordPattern.hasMatch(line)) continue;
+        if (nonTotalTotalLine.hasMatch(line)) continue;
         if (excludeLine.hasMatch(line)) continue;
+        if (skipCashLines && cashTenderedKeywords.hasMatch(line)) continue;
 
-        final sameLineAmounts = _extractMoneyValues(line);
+        final sameLineAmounts = _extractMoneyValues(
+          line,
+          allowPlainLargeDigits: true,
+        );
         if (sameLineAmounts.isNotEmpty) {
-          // Biasanya angka paling kanan di baris TOTAL adalah nominal akhirnya
           best = sameLineAmounts.last;
           continue;
         }
         if (allowNextLine && i + 1 < lines.length) {
           final nextLine = lines[i + 1];
-          if (!excludeLine.hasMatch(nextLine)) {
-            final nextAmounts = _extractMoneyValues(nextLine);
+          if (!excludeLine.hasMatch(nextLine) &&
+              !nonTotalTotalLine.hasMatch(nextLine) &&
+              !(skipCashLines && cashTenderedKeywords.hasMatch(nextLine))) {
+            final nextAmounts = _extractMoneyValues(
+              nextLine,
+              allowPlainLargeDigits: true,
+            );
             if (nextAmounts.isNotEmpty) {
               best = nextAmounts.last;
             }
@@ -149,54 +406,183 @@ class ReceiptParser {
       return best;
     }
 
-    final tier1 = findBestInTier(tier1Keywords);
-    if (tier1 != null) return tier1;
-
-    final tier2 = findBestInTier(tier2Keywords);
-    if (tier2 != null) return tier2;
-
-    final tier3 = findBestInTier(tier3PaymentKeywords, allowNextLine: false);
-    if (tier3 != null) return tier3;
-
-    // Fallback: ambil angka mata uang terbesar yang masuk akal
-    final allCandidates = <int>[];
-    for (final line in lines) {
-      if (excludeLine.hasMatch(line)) continue;
-      allCandidates.addAll(_extractMoneyValues(line, strictCurrency: true));
+    int? extractSingleKeywordAmount(RegExp keywordPattern) {
+      int? found;
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (!keywordPattern.hasMatch(line)) continue;
+        final vals = _extractMoneyValues(line, allowPlainLargeDigits: true);
+        if (vals.isNotEmpty) {
+          found = vals.last;
+        } else if (i + 1 < lines.length) {
+          final nextVals =
+              _extractMoneyValues(lines[i + 1], allowPlainLargeDigits: true);
+          if (nextVals.isNotEmpty) found = nextVals.last;
+        }
+      }
+      return found;
     }
-    if (allCandidates.isEmpty) {
-      for (final line in lines) {
-        if (excludeLine.hasMatch(line)) continue;
-        allCandidates.addAll(_extractMoneyValues(line));
+
+    // 1. Cek pasangan TUNAI & KEMBALI untuk validasi/pemulihan matematika
+    final cashTendered = extractSingleKeywordAmount(cashTenderedKeywords);
+    final changeAmount = extractSingleKeywordAmount(changeKeywords);
+    int? mathTotal;
+    if (cashTendered != null &&
+        changeAmount != null &&
+        cashTendered > changeAmount) {
+      final diff = cashTendered - changeAmount;
+      if (diff >= 500 && diff <= 100000000) {
+        mathTotal = diff;
       }
     }
-    if (allCandidates.isEmpty) return null;
-    allCandidates.sort();
-    return allCandidates.last;
+
+    final tier1 = findBestInTier(tier1Keywords);
+    final tier2 = findBestInTier(tier2Keywords);
+    final tier4Digital = findBestInTier(
+      digitalPaymentKeywords,
+      allowNextLine: false,
+      skipCashLines: true,
+    );
+
+    // Kumpulkan semua kandidat angka mata uang dari seluruh struk
+    final strictCurrencyAmounts = <int>[];
+    final formattedAmounts = <int>[];
+    for (final line in lines) {
+      if (excludeLine.hasMatch(line)) continue;
+      if (cashTenderedKeywords.hasMatch(line)) continue;
+      strictCurrencyAmounts.addAll(
+        _extractMoneyValues(line, strictCurrency: true),
+      );
+      formattedAmounts.addAll(_extractMoneyValues(line));
+    }
+
+    int? chosen;
+    var matchedTier = 0;
+    var mathVerified = false;
+
+    if (tier1 != null) {
+      chosen = tier1;
+      matchedTier = 1;
+      if (mathTotal != null && mathTotal == tier1) {
+        mathVerified = true;
+      }
+    } else if (tier2 != null) {
+      // Jika tier2 kebetulan cocok dengan mathTotal, tandai terverifikasi.
+      // Jika tier2 justru sama dengan uang tunai (salah baca), utamakan mathTotal.
+      if (mathTotal != null && cashTendered != null && tier2 == cashTendered) {
+        chosen = mathTotal;
+        matchedTier = 2;
+        mathVerified = true;
+      } else {
+        chosen = tier2;
+        matchedTier = 2;
+        if (mathTotal != null && mathTotal == tier2) {
+          mathVerified = true;
+        }
+      }
+    } else if (mathTotal != null) {
+      // Pemulihan otomatis saat tulisan TOTAL buram/hilang!
+      chosen = mathTotal;
+      matchedTier = 3;
+      mathVerified = true;
+    } else if (tier4Digital != null) {
+      chosen = tier4Digital;
+      matchedTier = 4;
+    } else {
+      final pool = strictCurrencyAmounts.isNotEmpty
+          ? strictCurrencyAmounts
+          : formattedAmounts;
+      if (pool.isNotEmpty) {
+        final sortedPool = List<int>.from(pool)..sort();
+        chosen = sortedPool.last;
+        matchedTier = strictCurrencyAmounts.isNotEmpty ? 4 : 5;
+      }
+    }
+
+    // Susun daftar kandidat unik (maks. 6) untuk pilihan cepat 1-ketuk
+    final candidates = <int>[];
+    void addCandidate(int? v) {
+      if (v == null || v < 500 || v > 100000000) return;
+      if (!candidates.contains(v)) candidates.add(v);
+    }
+
+    addCandidate(chosen);
+    addCandidate(mathTotal);
+    addCandidate(tier1);
+    addCandidate(tier2);
+    addCandidate(tier4Digital);
+
+    final others = <int>{...strictCurrencyAmounts, ...formattedAmounts}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    for (final v in others) {
+      if (candidates.length >= 6) break;
+      if (changeAmount != null && v == changeAmount && others.length > 2) {
+        continue;
+      }
+      addCandidate(v);
+    }
+
+    return (
+      total: chosen,
+      matchedTier: matchedTier,
+      mathVerified: mathVerified,
+      candidates: candidates,
+    );
+  }
+
+  /// Memperbaiki typo OCR khusus di dalam token nominal (mis. `47.5OO,-` -> `47.500`).
+  static String _normalizeOcrNumbersInLine(String line) {
+    // Ganti O/o yang menempel dengan angka/titik/koma menjadi 0 (termasuk beruntun seperti 5OO / 5OOO)
+    var s = line;
+    for (var pass = 0; pass < 3; pass++) {
+      s = s.replaceAllMapped(
+        RegExp(r'(?<=[0-9.,])[Oo](?=[0-9Oo.,\s\-]|$)'),
+        (_) => '0',
+      );
+      s = s.replaceAllMapped(
+        RegExp(r'(?<=\bRp\.?\s*|[0-9.,])[lI](?=[0-9Oo.,])'),
+        (_) => '1',
+      );
+    }
+    // Hapus akhiran ",-" atau ".-" khas nota Indonesia (mis. Rp 47.500,-)
+    s = s.replaceAll(RegExp(r'[.,]-+(?=\s|$)'), '');
+    return s;
   }
 
   static List<int> _extractMoneyValues(
     String line, {
     bool strictCurrency = false,
+    bool allowPlainLargeDigits = false,
   }) {
-    // Hindari angka tahun/tanggal/jam seperti 03/12/2026 atau 19:09
-    final cleaned = line
+    final normalizedLine = _normalizeOcrNumbersInLine(line);
+
+    // Hindari angka tanggal, jam, dan kode/barcode panjang (9+ digit tanpa pemisah)
+    final cleaned = normalizedLine
         .replaceAll(RegExp(r'\b\d{1,2}[:/.-]\d{1,2}[:/.-]\d{2,4}\b'), ' ')
-        .replaceAll(RegExp(r'\b\d{1,2}:\d{2}(:\d{2})?\b'), ' ');
+        .replaceAll(RegExp(r'\b\d{1,2}:\d{2}(:\d{2})?\b'), ' ')
+        .replaceAll(RegExp(r'\b\d{9,}\b'), ' ');
 
     final pattern = strictCurrency
         ? RegExp(
-            r'(?:rp\.?|idr)\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{3,8})',
+            r'(?:rp\.?|idr)\s*([0-9]{1,3}(?:[.,\s][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{3,8})',
             caseSensitive: false,
           )
-        : RegExp(
-            r'(?:(?:rp\.?|idr)\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{4,8})',
-            caseSensitive: false,
-          );
+        : allowPlainLargeDigits
+            ? RegExp(
+                r'(?:(?:rp\.?|idr)\s*)?([0-9]{1,3}(?:[.,\s][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{4,8})',
+                caseSensitive: false,
+              )
+            : RegExp(
+                r'(?:(?:rp\.?|idr)\s*)([0-9]{1,3}(?:[.,\s][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{3,8})|(?<![0-9])([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{2})?)(?![0-9])',
+                caseSensitive: false,
+              );
 
     final results = <int>[];
     for (final match in pattern.allMatches(cleaned)) {
-      var rawNum = match.group(1) ?? '';
+      var rawNum = (match.group(1) ??
+              (match.groupCount >= 2 ? match.group(2) : null) ??
+              '')
+          .trim();
       if (rawNum.isEmpty) continue;
 
       // Buang desimal sen di akhir seperti ",00" atau ".00"
@@ -208,8 +594,9 @@ class ReceiptParser {
       final value = int.tryParse(digits);
       if (value == null) continue;
 
-      // Abaikan tahun (2020..2035) bila tidak diawali Rp/IDR atau pemisah ribuan
-      final hasSeparator = rawNum.contains('.') || rawNum.contains(',');
+      // Abaikan tahun (2015..2035) bila tidak diawali Rp/IDR atau pemisah ribuan
+      final hasSeparator =
+          rawNum.contains('.') || rawNum.contains(',') || rawNum.contains(' ');
       final fullMatch = match.group(0) ?? '';
       final hasCurrencyPrefix =
           RegExp(r'rp|idr', caseSensitive: false).hasMatch(fullMatch);
@@ -220,7 +607,7 @@ class ReceiptParser {
         continue;
       }
 
-      if (value >= 500 && value <= 50000000) {
+      if (value >= 500 && value <= 100000000) {
         results.add(value);
       }
     }
@@ -229,19 +616,37 @@ class ReceiptParser {
 
   static String? _extractMerchant(List<String> lines) {
     final skipPattern = RegExp(
-      r'^(struk|nota|receipt|bukti|transaksi|pembayaran|selamat\s*datang|terima\s*kasih|jl\.?(?=\s)|jln\.?(?=\s)|jalan|telp|tlp|hp|wa|npwp|tanggal|tgl|waktu|kasir|no\.?(?=\s|:|\d)|ref|id|www\.|http|@)\b',
+      r'^(struk|nota|receipt|bukti|transaksi|pembayaran|berhasil|sukses|selamat\s*datang|terima\s*kasih|jl\.?(?=\s)|jln\.?(?=\s)|jalan|kota|kab\.?(?=\s)|kec\.?(?=\s)|kel\.?(?=\s)|rt\.?(?=\s)|rw\.?(?=\s)|cabang|outlet|kode\s*toko|telp|tlp|hp|wa|npwp|pkp|tanggal|tgl|waktu|kasir|operator|shift|pos\s*\d|no\.?(?=\s|:|\d)|ref|invoice|id|www\.|http|@)\b',
       caseSensitive: false,
     );
 
-    final maxLinesToCheck = lines.length < 6 ? lines.length : 6;
+    final maxLinesToCheck = lines.length < 8 ? lines.length : 8;
+
+    // 1. Cek pemetaan nama badan usaha populer di bagian atas struk
     for (var i = 0; i < maxLinesToCheck; i++) {
       final line = lines[i].replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (line.length < 3 || line.length > 42) continue;
+      for (final (pattern, friendlyName) in _knownLegalMerchantAliases) {
+        if (pattern.hasMatch(line)) {
+          return friendlyName;
+        }
+      }
+    }
+
+    // 2. Pilih baris nama toko paling bersih dari 8 baris teratas
+    for (var i = 0; i < maxLinesToCheck; i++) {
+      final line = lines[i].replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (line.length < 3 || line.length > 44) continue;
+      // Hindari baris pemisah seperti "=========" atau "--------"
       if (!RegExp(r'[A-Za-z]{3,}').hasMatch(line)) continue;
       if (skipPattern.hasMatch(line)) continue;
-      // Hindari baris yang isinya sebagian besar angka/nominal
+      // Hindari baris yang sudah berupa nominal belanja
+      if (RegExp(r'\b(rp\.?|idr)\s*[0-9]', caseSensitive: false)
+          .hasMatch(line)) {
+        continue;
+      }
+      // Hindari baris yang isinya sebagian besar angka
       final digitCount = RegExp(r'[0-9]').allMatches(line).length;
-      if (digitCount > line.length * 0.45) continue;
+      if (digitCount > line.length * 0.4) continue;
 
       return _toReadableTitle(line);
     }
@@ -253,7 +658,6 @@ class ReceiptParser {
     if (trimmed.length > 40) {
       return trimmed.substring(0, 40).trim();
     }
-    // Jika seluruhnya huruf besar (mis. "INDOMARET POINT"), rapikan menjadi Title Case
     final isAllUpper =
         trimmed == trimmed.toUpperCase() && trimmed != trimmed.toLowerCase();
     if (!isAllUpper) return trimmed;
@@ -338,7 +742,7 @@ class ReceiptParser {
       return PaymentMethods.qris;
     }
     if (RegExp(
-      r'\b(transfer|virtual\s*account|va|m-?banking|debit|bca|bri|bni|mandiri)\b',
+      r'\b(transfer|virtual\s*account|va|m-?banking|debit|edc|bca|bri|bni|mandiri)\b',
     ).hasMatch(lower)) {
       return PaymentMethods.transfer;
     }
@@ -394,7 +798,7 @@ class ReceiptParser {
       ),
       (
         RegExp(
-          r'\b(indomaret|alfamart|alfamidi|superindo|hypermart|transmart|lottemart|uniqlo|miniso|mr\.?\s*diy|shopee|tokopedia|lazada|mart)\b',
+          r'\b(indomaret|alfamart|alfamidi|super\s*indo|superindo|hypermart|transmart|lottemart|uniqlo|miniso|mr\.?\s*diy|shopee|tokopedia|lazada|mart)\b',
         ),
         DefaultCategories.expShoppingId,
         ['belanja'],

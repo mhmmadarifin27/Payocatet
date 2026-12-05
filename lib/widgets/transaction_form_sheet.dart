@@ -14,6 +14,7 @@ import '../providers/finance_provider.dart';
 import '../services/receipt_scanner_service.dart';
 import 'category_icon_badge.dart';
 import 'keyboard_inset_padding.dart';
+import 'receipt_scan_review_sheet.dart';
 
 enum _KeypadMode { amount, note }
 
@@ -665,7 +666,23 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
         return;
       }
 
-      _applyScanResult(result, expenseCategories);
+      setState(() => _isScanningReceipt = false);
+
+      final decision = await showReceiptScanReviewSheet(
+        context,
+        result: result,
+        activeExpenseCategories: expenseCategories,
+      );
+      if (!mounted || decision == null) return;
+
+      if (decision.retakeRequested) {
+        await _openScanReceiptSourceSheet();
+        return;
+      }
+
+      if (decision.acceptedResult != null) {
+        _applyScanResult(decision.acceptedResult!, expenseCategories);
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

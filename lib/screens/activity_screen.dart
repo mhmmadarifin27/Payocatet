@@ -43,6 +43,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
         SnackBar(
           content: Text('Transaksi ${Formatters.rupiah(tx.amount)} dihapus'),
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+          persist: false,
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () => provider.saveTransaction(tx),
