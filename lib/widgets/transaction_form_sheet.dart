@@ -1028,8 +1028,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                                     ),
                                                     border: Border.all(
                                                       color: isSelected
-                                                          ? AppColors
-                                                              .charcoalDark
+                                                          ? (isDark
+                                                              ? accent
+                                                                  .darkAccent
+                                                              : accent.deep)
                                                           : colorScheme
                                                               .outlineVariant
                                                               .withValues(
@@ -1232,8 +1234,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: isAmountMode
-                                              ? AppColors.charcoalDark
-                                              : accent.soft,
+                                              ? accent.activePillBg(isDark)
+                                              : (isDark
+                                                  ? Colors.white
+                                                      .withValues(alpha: 0.12)
+                                                  : accent.soft),
                                           borderRadius:
                                               BorderRadius.circular(8),
                                         ),
@@ -1243,8 +1248,8 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                             fontSize: 12,
                                             fontWeight: FontWeight.w900,
                                             color: isAmountMode
-                                                ? accent.onCharcoal
-                                                : AppColors.charcoalDark,
+                                                ? accent.activePillFg(isDark)
+                                                : accent.adaptiveLabel(isDark),
                                           ),
                                         ),
                                       ),
@@ -1435,8 +1440,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                               key: const ValueKey('calc_confirm_key'),
                               onPressed: _isSaving ? null : _submit,
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.charcoalDark,
-                                foregroundColor: accent.onCharcoal,
+                                backgroundColor:
+                                    isDark ? accent.primary : accent.deep,
+                                foregroundColor:
+                                    isDark ? accent.onPrimary : accent.onDeep,
                               ),
                               icon: const Icon(Icons.check_rounded, size: 18),
                                 label: Text(
@@ -1532,7 +1539,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               child: _CalcPillKey(
                 key: const ValueKey('calc_confirm_key'),
                 height: keyH,
-                backgroundColor: AppColors.charcoalDark,
+                backgroundColor: isDark
+                    ? context.accent.primary
+                    : context.accent.deep,
                 onTap: _isSaving ? null : _handleConfirmKey,
                 child: _isSaving
                     ? SizedBox(
@@ -1540,7 +1549,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: context.accent.onCharcoal,
+                          color: isDark
+                              ? context.accent.onPrimary
+                              : context.accent.onDeep,
                         ),
                       )
                     : _hasPendingExpression
@@ -1549,13 +1560,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w900,
-                              color: context.accent.onCharcoal,
+                              color: isDark
+                                  ? context.accent.onPrimary
+                                  : context.accent.onDeep,
                             ),
                           )
                         : Icon(
                             Icons.check_rounded,
                             size: 23,
-                            color: context.accent.onCharcoal,
+                            color: isDark
+                                ? context.accent.onPrimary
+                                : context.accent.onDeep,
                           ),
               ),
             ),
@@ -1845,7 +1860,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               child: _CalcPillKey(
                 key: const ValueKey('calc_confirm_key'),
                 height: keyH,
-                backgroundColor: AppColors.charcoalDark,
+                backgroundColor: isDark
+                    ? context.accent.primary
+                    : context.accent.deep,
                 onTap: _isSaving ? null : _submit,
                 child: _isSaving
                     ? SizedBox(
@@ -1853,13 +1870,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.2,
-                          color: context.accent.onCharcoal,
+                          color: isDark
+                              ? context.accent.onPrimary
+                              : context.accent.onDeep,
                         ),
                       )
                     : Icon(
                         Icons.check_rounded,
                         size: 23,
-                        color: context.accent.onCharcoal,
+                        color: isDark
+                            ? context.accent.onPrimary
+                            : context.accent.onDeep,
                       ),
               ),
             ),
@@ -1918,7 +1939,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 height: keyH,
                 radius: 12,
                 backgroundColor: !_isSymbolLayer && _isShiftOn
-                    ? AppColors.charcoalDark
+                    ? (isDark ? context.accent.primary : context.accent.deep)
                     : softKeyBg,
                 onTap: () => setState(() {
                   if (_isSymbolLayer) {
@@ -1931,7 +1952,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                   Icons.arrow_upward_rounded,
                   size: 18,
                   color: !_isSymbolLayer && _isShiftOn
-                      ? context.accent.onCharcoal
+                      ? (isDark
+                          ? context.accent.onPrimary
+                          : context.accent.onDeep)
                       : keyTextColor,
                 ),
               ),
@@ -2156,13 +2179,15 @@ class _SegmentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = context.accent;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.charcoalDark : Colors.transparent,
+          color: isSelected ? accent.activePillBg(isDark) : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         alignment: Alignment.center,
@@ -2171,7 +2196,9 @@ class _SegmentButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
-            color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+            color: isSelected
+                ? accent.activePillFg(isDark)
+                : colorScheme.onSurfaceVariant,
           ),
         ),
       ),

@@ -280,7 +280,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         decoration: BoxDecoration(
                                           color: profile.hasPhoto
                                               ? null
-                                              : AppColors.charcoalDark,
+                                              : (isDark
+                                                  ? AppColors.darkSurface
+                                                  : accent.soft),
                                           shape: BoxShape.circle,
                                           image: profile.hasPhoto
                                               ? DecorationImage(
@@ -301,7 +303,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             : Text(
                                                 profile.initials,
                                                 style: TextStyle(
-                                                  color: accent.onCharcoal,
+                                                  color: accent
+                                                      .adaptiveLabel(isDark),
                                                   fontSize: 22,
                                                   fontWeight: FontWeight.w900,
                                                 ),

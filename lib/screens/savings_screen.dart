@@ -104,15 +104,23 @@ class SavingsScreen extends StatelessWidget {
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
           children: [
-            // Kartu Ringkasan Total Tabungan (Charcoal Dark + Aksen Golden Yellow)
+            // Kartu Ringkasan Total Tabungan (mengikuti warna tema di Mode Terang, gelap di Mode Gelap)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.charcoalDark,
+                gradient: isDark
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [accent.primary, accent.deep],
+                      ),
+                color: isDark ? AppColors.charcoalCard : null,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.14),
+                    color: (isDark ? Colors.black : accent.primary)
+                        .withValues(alpha: isDark ? 0.35 : 0.28),
                     blurRadius: 18,
                     offset: const Offset(0, 8),
                   ),
@@ -129,7 +137,9 @@ class SavingsScreen extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: accent.onCharcoal.withValues(alpha: 0.18),
+                          color: isDark
+                              ? accent.darkAccent.withValues(alpha: 0.18)
+                              : Colors.white.withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -138,7 +148,7 @@ class SavingsScreen extends StatelessWidget {
                             Icon(
                               Icons.savings_rounded,
                               size: 14,
-                              color: accent.onCharcoal,
+                              color: isDark ? accent.darkAccent : Colors.white,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -146,7 +156,8 @@ class SavingsScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                color: accent.onCharcoal,
+                                color:
+                                    isDark ? accent.darkAccent : Colors.white,
                               ),
                             ),
                           ],
@@ -159,7 +170,7 @@ class SavingsScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w900,
-                            color: accent.onCharcoal,
+                            color: isDark ? accent.darkAccent : Colors.white,
                           ),
                         ),
                     ],
@@ -169,7 +180,7 @@ class SavingsScreen extends StatelessWidget {
                     'Total Tabungan Terkumpul',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: Colors.white.withValues(alpha: 0.72),
+                      color: Colors.white.withValues(alpha: 0.85),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -190,9 +201,9 @@ class SavingsScreen extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: overallRatio,
                         minHeight: 8,
-                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                        backgroundColor: Colors.white.withValues(alpha: 0.24),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          accent.onCharcoal,
+                          isDark ? accent.darkAccent : Colors.white,
                         ),
                       ),
                     ),
@@ -357,11 +368,13 @@ class _SummaryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = iconColor ?? context.accent.onCharcoal;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveColor =
+        iconColor ?? (isDark ? context.accent.darkAccent : Colors.white);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
+        color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -985,12 +998,12 @@ class _SavingsGoalFormSheetState extends State<_SavingsGoalFormSheet> {
                 child: FilledButton(
                   onPressed: _isSaving ? null : _submit,
                   child: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: AppColors.charcoalDark,
+                            color: context.accent.onPrimary,
                           ),
                         )
                       : Text(
@@ -1431,12 +1444,12 @@ class _SavingsEntrySheetState extends State<_SavingsEntrySheet> {
                 child: FilledButton(
                   onPressed: _isSaving ? null : _submit,
                   child: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: AppColors.charcoalDark,
+                            color: context.accent.onPrimary,
                           ),
                         )
                       : Text(
@@ -1468,13 +1481,15 @@ class _EntryTypePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = context.accent;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.charcoalDark : Colors.transparent,
+          color: isSelected ? accent.activePillBg(isDark) : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         alignment: Alignment.center,
@@ -1483,7 +1498,9 @@ class _EntryTypePill extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+            color: isSelected
+                ? accent.activePillFg(isDark)
+                : colorScheme.onSurfaceVariant,
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_theme_palette.dart';
 import '../widgets/payocatet_brand.dart';
 
 /// Gerbang pembuka aplikasi yang menampilkan [SplashScreen] animasi maskot
@@ -608,9 +609,10 @@ class _MascotSpeechPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = isDark ? AppColors.goldenYellow : AppColors.charcoalDark;
-    final fgColor = isDark ? AppColors.charcoalDark : Colors.white;
-    final iconColor = isDark ? AppColors.charcoalDark : AppColors.goldenYellow;
+    final accent = context.accent;
+    final bgColor = isDark ? AppColors.charcoalCard : accent.primary;
+    final fgColor = isDark ? Colors.white : accent.onPrimary;
+    final iconColor = isDark ? accent.darkAccent : accent.onPrimary;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -619,7 +621,7 @@ class _MascotSpeechPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         boxShadow: [
           BoxShadow(
-            color: AppColors.goldenYellow.withValues(alpha: isDark ? 0.26 : 0.22),
+            color: accent.primary.withValues(alpha: isDark ? 0.26 : 0.22),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),

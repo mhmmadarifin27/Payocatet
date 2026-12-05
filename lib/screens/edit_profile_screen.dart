@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/constants/app_colors.dart';
 import '../core/constants/app_theme_palette.dart';
 import '../models/user_profile.dart';
 import '../widgets/keyboard_inset_padding.dart';
@@ -145,9 +144,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       color: sheetContext.accent.soft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.photo_library_outlined,
-                      color: AppColors.charcoalDark,
+                      color: sheetContext.accent.adaptiveLabel(
+                        Theme.of(sheetContext).brightness == Brightness.dark,
+                      ),
                     ),
                   ),
                   title: const Text(
@@ -167,9 +168,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       color: sheetContext.accent.soft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.camera_alt_outlined,
-                      color: AppColors.charcoalDark,
+                      color: sheetContext.accent.adaptiveLabel(
+                        Theme.of(sheetContext).brightness == Brightness.dark,
+                      ),
                     ),
                   ),
                   title: const Text(

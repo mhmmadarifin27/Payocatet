@@ -207,7 +207,17 @@ class AppAccentTheme extends ThemeExtension<AppAccentTheme> {
   Color adaptiveSolid(bool isDark) => isDark ? darkAccent : primary;
 
   /// Warna aksen untuk teks aktif di permukaan terang/gelap.
-  Color adaptiveLabel(bool isDark) => isDark ? darkAccent : AppColors.charcoalDark;
+  Color adaptiveLabel(bool isDark) => isDark ? darkAccent : deep;
+
+  /// Warna teks/ikon putih kontras di atas warna `deep` tema aktif.
+  Color get onDeep => Colors.white;
+
+  /// Warna tombol aktif (pill/toggle/chip) yang kontras di Mode Terang & Gelap.
+  Color activePillBg(bool isDark) => isDark ? darkAccent : primary;
+
+  /// Warna teks/ikon di atas `activePillBg`.
+  Color activePillFg(bool isDark) =>
+      isDark ? AppColors.charcoalDark : onPrimary;
 
   /// Warna teks/ikon terang yang ditaruh di atas latar gelap (`charcoalDark`).
   Color get onCharcoal => darkAccent;

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../core/constants/app_colors.dart';
 import '../core/constants/app_theme_palette.dart';
 import '../providers/finance_provider.dart';
 import '../providers/notification_provider.dart';
@@ -559,7 +558,7 @@ class _ReminderCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 21,
-                  color: isDark ? accent.darkAccent : AppColors.charcoalDark,
+                  color: accent.adaptiveLabel(isDark),
                 ),
               ),
               const SizedBox(width: 12),

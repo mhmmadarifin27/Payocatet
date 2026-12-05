@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthProvider extends ChangeNotifier {
+  static const String _ephemeralSessionKey = 'payocatet_ephemeral_session';
+
   AuthProvider({
     this.isCloudEnabled = true,
   }) {
@@ -15,6 +18,20 @@ class AuthProvider extends ChangeNotifier {
         _isBusy = false;
         notifyListeners();
       });
+      unawaited(_enforceEphemeralSessionOnStartup());
+    }
+  }
+
+  Future<void> _enforceEphemeralSessionOnStartup() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final wasEphemeral = prefs.getBool(_ephemeralSessionKey) ?? false;
+      if (wasEphemeral && _session != null) {
+        await prefs.setBool(_ephemeralSessionKey, false);
+        await Supabase.instance.client.auth.signOut();
+      }
+    } catch (_) {
+      // Abaikan jika penyimpanan lokal belum tersedia
     }
   }
 
@@ -51,8 +68,15 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signInWithEmail({
     required String email,
     required String password,
+    bool keepSignedIn = true,
   }) async {
-    if (!isCloudEnabled) return true;
+    if (!isCloudEnabled) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_ephemeralSessionKey, !keepSignedIn);
+      } catch (_) {}
+      return true;
+    }
     _setBusy(true);
     try {
       final response = await Supabase.instance.client.auth.signInWithPassword(
@@ -60,6 +84,12 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       _session = response.session;
+      if (_session != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool(_ephemeralSessionKey, !keepSignedIn);
+        } catch (_) {}
+      }
       return _session != null;
     } on AuthException catch (e) {
       _errorMessage = _mapAuthError(e.message);
@@ -69,6 +99,36 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } finally {
       _setBusy(false);
+    }
+  }
+
+  Future<({bool success, String message})> resetPasswordForEmail(
+    String email,
+  ) async {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !trimmed.contains('@')) {
+      return (
+        success: false,
+        message: 'Masukkan alamat email yang valid terlebih dahulu.',
+      );
+    }
+    if (!isCloudEnabled) {
+      return (
+        success: true,
+        message: 'Tautan reset kata sandi telah dikirim ke $trimmed.',
+      );
+    }
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(trimmed);
+      return (
+        success: true,
+        message:
+            'Tautan reset kata sandi sudah dikirim ke $trimmed. Cek kotak masuk atau folder spam.',
+      );
+    } on AuthException catch (e) {
+      return (success: false, message: _mapAuthError(e.message));
+    } catch (e) {
+      return (success: false, message: _mapGenericError(e));
     }
   }
 

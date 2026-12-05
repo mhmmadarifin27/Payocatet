@@ -189,24 +189,47 @@ void main() {
     },
   );
 
-  testWidgets('AuthScreen bersih tanpa tombol Google dan mendukung toggle Daftar', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => AuthProvider(isCloudEnabled: false),
-        child: const MaterialApp(home: AuthScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'AuthScreen modern tanpa tombol Google/Apple, mendukung validasi inline, Tetap masuk, Lupa Sandi, dan toggle Daftar',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(isCloudEnabled: false),
+          child: const MaterialApp(home: AuthScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Masuk'), findsOneWidget);
-    expect(find.textContaining('Google'), findsNothing);
+      expect(find.text('Selamat datang kembali.'), findsOneWidget);
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(find.text('Daftar'), findsOneWidget);
+      expect(find.text('Masuk Sekarang'), findsOneWidget);
+      expect(find.text('Tetap masuk'), findsNothing);
+      expect(find.text('Lupa Kata Sandi?'), findsOneWidget);
+      expect(find.textContaining('Google'), findsNothing);
+      expect(find.textContaining('Apple'), findsNothing);
 
-    await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Nama Lengkap'), findsOneWidget);
-  });
+      // Submit kosong -> tampil pesan error inline ala referensi
+      await tester.tap(find.byKey(const ValueKey('auth_submit_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Masukkan alamat email.'), findsOneWidget);
+      expect(find.text('Masukkan kata sandi.'), findsOneWidget);
+
+      // Buka dialog Lupa Kata Sandi?
+      await tester.tap(find.byKey(const ValueKey('auth_forgot_password')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kirim Tautan'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      // Pindah ke tab Daftar lewat segmented toggle
+      await tester.tap(find.byKey(const ValueKey('auth_tab_register')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mulai catat keuanganmu.'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
+      expect(find.text('Buat Akun'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'SplashScreen animasi maskot tampil lebih dulu lalu mengarah ke Dashboard atau Login',

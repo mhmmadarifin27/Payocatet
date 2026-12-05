@@ -72,7 +72,7 @@ class MainApp extends StatelessWidget {
         : baseScheme.copyWith(
             primary: palette.primary,
             onPrimary: palette.onPrimary,
-            secondary: AppColors.charcoalDark,
+            secondary: palette.deep,
             onSecondary: Colors.white,
             surface: AppColors.warmBackground,
             surfaceContainerLow: AppColors.warmBackground,
@@ -115,15 +115,35 @@ class MainApp extends StatelessWidget {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor:
-              isDark ? palette.darkAccent : AppColors.charcoalDark,
+          foregroundColor: isDark ? palette.darkAccent : palette.deep,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: isDark ? Colors.white : AppColors.charcoalDark,
+          foregroundColor: isDark ? Colors.white : palette.deep,
           side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        side: BorderSide(color: colorScheme.outlineVariant, width: 1.5),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return isDark ? palette.darkAccent : palette.primary;
+          }
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStateProperty.all(
+          isDark ? AppColors.charcoalDark : palette.onPrimary,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        selectedColor: isDark ? palette.darkAccent : palette.primary,
+        checkmarkColor: isDark ? AppColors.charcoalDark : palette.onPrimary,
+        secondaryLabelStyle: TextStyle(
+          color: isDark ? AppColors.charcoalDark : palette.onPrimary,
+          fontWeight: FontWeight.w700,
         ),
       ),
       switchTheme: SwitchThemeData(

@@ -889,7 +889,7 @@ class _SavingsSummaryCard extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.charcoalDark,
+                        color: isDark ? AppColors.darkSurface : Colors.white,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -897,7 +897,7 @@ class _SavingsSummaryCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: accent.onCharcoal,
+                          color: isDark ? accent.darkAccent : accent.deep,
                         ),
                       ),
                     ),
@@ -908,7 +908,9 @@ class _SavingsSummaryCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: isDark
+                          ? AppColors.darkSurface.withValues(alpha: 0.92)
+                          : Colors.white.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
@@ -921,10 +923,12 @@ class _SavingsSummaryCard extends StatelessWidget {
                                 featuredGoal.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.charcoalDark,
+                                  color: isDark
+                                      ? Colors.white
+                                      : AppColors.charcoalDark,
                                 ),
                               ),
                             ),
@@ -936,7 +940,7 @@ class _SavingsSummaryCard extends StatelessWidget {
                                 fontWeight: FontWeight.w900,
                                 color: featuredGoal.isCompleted
                                     ? AppColors.income
-                                    : AppColors.charcoalDark,
+                                    : accent.adaptiveLabel(isDark),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -949,7 +953,7 @@ class _SavingsSummaryCard extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.charcoalDark,
+                                  color: accent.activePillBg(isDark),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
@@ -957,7 +961,7 @@ class _SavingsSummaryCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,
-                                    color: accent.onCharcoal,
+                                    color: accent.activePillFg(isDark),
                                   ),
                                 ),
                               ),
@@ -970,8 +974,9 @@ class _SavingsSummaryCard extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: featuredGoal.progressRatio,
                             minHeight: 6,
-                            backgroundColor:
-                                AppColors.charcoalDark.withValues(alpha: 0.12),
+                            backgroundColor: isDark
+                                ? Colors.white.withValues(alpha: 0.14)
+                                : accent.soft,
                             valueColor: AlwaysStoppedAnimation<Color>(
                               featuredGoal.isCompleted
                                   ? AppColors.income

@@ -214,8 +214,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                                 horizontal: 5,
                                                 vertical: 1,
                                               ),
-                                              decoration: const BoxDecoration(
-                                                color: AppColors.charcoalDark,
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    accent.activePillBg(isDark),
                                                 shape: BoxShape.circle,
                                               ),
                                               child: Text(
@@ -223,7 +224,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w900,
-                                                  color: accent.onCharcoal,
+                                                  color: accent
+                                                      .activePillFg(isDark),
                                                 ),
                                               ),
                                             ),
@@ -572,10 +574,13 @@ class _ActiveFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = context.accent;
+    final fg = accent.activePillFg(isDark);
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
       decoration: BoxDecoration(
-        color: AppColors.charcoalDark,
+        color: accent.activePillBg(isDark),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -583,10 +588,10 @@ class _ActiveFilterChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: fg,
             ),
           ),
           const SizedBox(width: 4),
@@ -595,7 +600,7 @@ class _ActiveFilterChip extends StatelessWidget {
             child: Icon(
               Icons.close_rounded,
               size: 14,
-              color: context.accent.onCharcoal,
+              color: fg,
             ),
           ),
         ],
@@ -1054,14 +1059,12 @@ class _SheetOptionPill extends StatelessWidget {
     final accent = context.accent;
 
     final bgColor = isSelected
-        ? (isDark ? accent.darkAccent : AppColors.charcoalDark)
+        ? accent.activePillBg(isDark)
         : colorScheme.surfaceContainerLowest;
-    final fgColor = isSelected
-        ? (isDark ? AppColors.charcoalDark : Colors.white)
-        : colorScheme.onSurface;
-    final borderColor = isSelected
-        ? (isDark ? accent.darkAccent : AppColors.charcoalDark)
-        : colorScheme.outlineVariant;
+    final fgColor =
+        isSelected ? accent.activePillFg(isDark) : colorScheme.onSurface;
+    final borderColor =
+        isSelected ? accent.activePillBg(isDark) : colorScheme.outlineVariant;
 
     return InkWell(
       borderRadius: BorderRadius.circular(999),
@@ -1082,7 +1085,7 @@ class _SheetOptionPill extends StatelessWidget {
                 icon,
                 size: 16,
                 color: isSelected
-                    ? (isDark ? AppColors.charcoalDark : accent.onCharcoal)
+                    ? accent.activePillFg(isDark)
                     : accent.adaptiveAccent(isDark),
               ),
               const SizedBox(width: 6),

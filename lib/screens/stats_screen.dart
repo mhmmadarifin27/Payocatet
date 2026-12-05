@@ -447,13 +447,15 @@ class _StatsTypeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
+    final accent = context.accent;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.charcoalDark : Colors.transparent,
+          color: isSelected ? accent.activePillBg(isDark) : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         alignment: Alignment.center,
@@ -462,7 +464,9 @@ class _StatsTypeTab extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+            color: isSelected
+                ? accent.activePillFg(isDark)
+                : colorScheme.onSurfaceVariant,
           ),
         ),
       ),
