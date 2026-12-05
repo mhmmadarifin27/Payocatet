@@ -616,7 +616,7 @@ class ReceiptParser {
 
   static String? _extractMerchant(List<String> lines) {
     final skipPattern = RegExp(
-      r'^(struk|nota|receipt|bukti|transaksi|pembayaran|berhasil|sukses|selamat\s*datang|terima\s*kasih|jl\.?(?=\s)|jln\.?(?=\s)|jalan|kota|kab\.?(?=\s)|kec\.?(?=\s)|kel\.?(?=\s)|rt\.?(?=\s)|rw\.?(?=\s)|cabang|outlet|kode\s*toko|telp|tlp|hp|wa|npwp|pkp|tanggal|tgl|waktu|kasir|operator|shift|pos\s*\d|no\.?(?=\s|:|\d)|ref|invoice|id|www\.|http|@)\b',
+      r'^(struk|nota|e-?receipt|receipt|bukti|transaksi|pembayaran|berhasil|sukses|selamat\s*datang|terima\s*kasih|jl\.?(?=\s)|jln\.?(?=\s)|jalan|kota|kab\.?(?=\s)|kec\.?(?=\s)|kel\.?(?=\s)|rt\.?(?=\s)|rw\.?(?=\s)|cabang|outlet|kode\s*toko|telp|tlp|hp|wa|npwp|pkp|tanggal|tgl|waktu|kasir|operator|shift|pos\s*\d|no\.?(?=\s|:|\d)|ref|invoice|id|www\.|http|@)\b',
       caseSensitive: false,
     );
 
