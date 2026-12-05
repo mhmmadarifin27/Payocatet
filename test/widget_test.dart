@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_application_1/core/constants/app_theme_palette.dart';
 import 'package:flutter_application_1/core/constants/default_categories.dart';
+import 'package:flutter_application_1/core/utils/formatters.dart';
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/models/transaction_model.dart';
 import 'package:flutter_application_1/models/transaction_type.dart';
@@ -417,7 +418,7 @@ void main() {
       await tester.tap(find.text('Pemasukan'));
       await tester.pumpAndSettle();
 
-      final transferPill = find.text('Transfer');
+      final transferPill = find.text('Transfer').last;
       await tester.ensureVisible(transferPill);
       await tester.tap(transferPill);
       await tester.pumpAndSettle();
@@ -471,11 +472,11 @@ void main() {
       await tester.drag(find.byType(PageView), const Offset(350, 0));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('1'));
+      await tester.tap(find.text('1').last);
       await tester.tap(find.text('5'));
       await tester.tap(find.text('000'));
       await tester.tap(find.text('+'));
-      await tester.tap(find.text('1'));
+      await tester.tap(find.text('1').last);
       await tester.tap(find.text('0').last);
       await tester.tap(find.text('000'));
       await tester.pump();
@@ -697,6 +698,140 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Aktif • 20:00 (+2)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Lonceng notifikasi kanan atas Beranda menampilkan notifikasi nyata & otomatis hilang saat sudah catat transaksi',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = LocalFinanceRepository();
+      await tester.pumpWidget(
+        MainApp(
+          repository: repo,
+          notificationService: NoopNotificationService(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tombol lonceng tampil di kanan atas Beranda
+      final bellBtn = find.byKey(const ValueKey('home_notification_button'));
+      expect(bellBtn, findsOneWidget);
+
+      await tester.tap(bellBtn);
+      await tester.pumpAndSettle();
+
+      // Karena hari ini belum ada transaksi, muncul notifikasi nyata pengingat hari ini
+      expect(find.text('Belum ada transaksi tercatat hari ini'), findsOneWidget);
+
+      // Ketuk "Tandai semua dibaca" -> tombol done_all menghilang karena unread = 0
+      await tester.tap(
+        find.byKey(const ValueKey('notif_mark_all_read_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('notif_mark_all_read_button')),
+        findsNothing,
+      );
+
+      // Ketuk item notifikasi -> membuka form Catat dan menyimpan 1 transaksi hari ini
+      await tester.tap(find.text('Belum ada transaksi tercatat hari ini'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('5'));
+      await tester.tap(find.text('000'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('calc_confirm_key')));
+      await tester.pumpAndSettle();
+
+      // Setelah ada transaksi hari ini, notifikasi kosong hari ini otomatis hilang -> inbox jujur kosong
+      expect(find.text('Belum ada transaksi tercatat hari ini'), findsNothing);
+      expect(find.text('Belum ada notifikasi'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Kartu transaksi menampilkan waktu otomatis, ketuk membuka Detail Transaksi (Edit & Hapus), dan Catat punya tombol Scan Nota',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = LocalFinanceRepository();
+      final today = DateTime.now();
+      final stampedTime = DateTime(today.year, today.month, today.day, 19, 9);
+
+      await repo.saveTransaction(
+        TransactionModel(
+          id: '',
+          categoryId: DefaultCategories.expBillsId,
+          type: TransactionType.expense,
+          amount: 125000,
+          note: 'PT INDOSAT Tbk',
+          paymentMethod: 'QRIS / E-Wallet',
+          date: today,
+          createdAt: stampedTime,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MainApp(
+          repository: repo,
+          notificationService: NoopNotificationService(),
+          useCloudAuth: false,
+          showSplash: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Kartu transaksi di Beranda menampilkan waktu otomatis "dd MMM yyyy • 19:09" & badge QRIS
+      final expectedTime = Formatters.transactionTimestampId(today, stampedTime);
+      expect(find.text('PT INDOSAT Tbk'), findsOneWidget);
+      expect(find.text(expectedTime), findsOneWidget);
+      expect(find.text('QRIS'), findsOneWidget);
+
+      // 2. Ketuk transaksi -> masuk ke Halaman Detail Transaksi (BUKAN langsung form edit)
+      await tester.tap(find.text('PT INDOSAT Tbk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detail Transaksi'), findsOneWidget);
+      expect(find.text('Rincian Transaksi'), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_edit_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_delete_button')), findsOneWidget);
+      expect(find.text('Edit Transaksi'), findsOneWidget);
+
+      // 3. Ketuk tombol Edit di dalam halaman detail -> membuka sheet Edit Transaksi
+      await tester.tap(find.byKey(const ValueKey('detail_edit_button')));
+      await tester.pumpAndSettle();
+      // Judul sheet Edit Transaksi muncul (2 karena ada tombol Edit Transaksi di belakang)
+      expect(find.text('Edit Transaksi'), findsAtLeastNWidgets(2));
+      // Tutup sheet edit
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      // 4. Ketuk tombol Hapus -> dialog konfirmasi -> hapus -> kembali ke Beranda
+      await tester.tap(find.byKey(const ValueKey('detail_delete_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus Transaksi?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detail Transaksi'), findsNothing);
+      expect(find.text('PT INDOSAT Tbk'), findsNothing);
+
+      // 5. Buka form CATAT -> tombol Scan Nota tampil dan membuka pilihan Kamera & Galeri
+      await tester.tap(find.text('CATAT'));
+      await tester.pumpAndSettle();
+
+      final scanBtn = find.byKey(const ValueKey('scan_receipt_button'));
+      expect(scanBtn, findsOneWidget);
+      expect(find.text('Scan Nota'), findsOneWidget);
+
+      await tester.tap(scanBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scan Nota / Struk'), findsOneWidget);
+      expect(find.byKey(const ValueKey('scan_source_camera')), findsOneWidget);
+      expect(find.byKey(const ValueKey('scan_source_gallery')), findsOneWidget);
     },
   );
 }

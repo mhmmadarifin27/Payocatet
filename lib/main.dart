@@ -191,6 +191,10 @@ class MainApp extends StatelessWidget {
             final provider = notifications ??
                 NotificationProvider(service: notificationService);
             provider.syncFinanceData(
+              hasInitialized: !finance.isLoading &&
+                  finance.allCategories.isNotEmpty,
+              todayTransactions: finance.todayTransactions,
+              monthTransactions: finance.monthTransactions,
               recurringItems: finance.recurringTransactions,
               categories: finance.allCategories,
               savingsGoals: finance.savingsGoals,

@@ -129,6 +129,33 @@ class Formatters {
     return '${date.day} ${_monthsShort[date.month - 1]} ${date.year}';
   }
 
+  static String shortDatePaddedId(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    return '$day ${_monthsShort[date.month - 1]} ${date.year}';
+  }
+
+  static String time24(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  /// Format tanggal + jam pengisian otomatis seperti "03 Des 2026 • 19:09".
+  static String transactionTimestampId(DateTime date, DateTime? createdAt) {
+    final datePart = shortDatePaddedId(date);
+    final timeSource = createdAt ??
+        ((date.hour != 0 || date.minute != 0) ? date : null);
+    if (timeSource == null) return datePart;
+    return '$datePart • ${time24(timeSource)}';
+  }
+
+  /// Format lengkap untuk halaman Detail Transaksi, mis. "Kamis, 03 Des 2026 • 19:09".
+  static String fullDateTimeId(DateTime date, DateTime? createdAt) {
+    final weekday = _daysFull[date.weekday - 1];
+    return '$weekday, ${transactionTimestampId(date, createdAt)}';
+  }
+
   static String groupDateHeader(DateTime date, {DateTime? referenceNow}) {
     final now = stripTime(referenceNow ?? DateTime.now());
     final target = stripTime(date);

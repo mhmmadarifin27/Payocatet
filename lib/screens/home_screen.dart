@@ -10,13 +10,16 @@ import '../models/savings_goal_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../providers/notification_provider.dart';
 import '../widgets/category_icon_badge.dart';
 import '../widgets/payocatet_brand.dart';
 import '../widgets/transaction_form_sheet.dart';
 import '../widgets/transaction_tile.dart';
 import 'categories_screen.dart';
+import 'notifications_inbox_screen.dart';
 import 'recurring_screen.dart';
 import 'savings_screen.dart';
+import 'transaction_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -76,6 +79,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final colorScheme = theme.colorScheme;
     final accent = context.accent;
     final provider = context.watch<FinanceProvider>();
+    final unreadNotifications = context.select<NotificationProvider, int>(
+      (n) => n.unreadCount,
+    );
 
     final expenseCategories =
         provider.activeCategories(type: TransactionType.expense);
@@ -202,6 +208,89 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ],
                                   ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: 'Notifikasi',
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Material(
+                                      color: accent.headerActionBg,
+                                      shape: CircleBorder(
+                                        side: BorderSide(
+                                          color: accent.headerActionBorder,
+                                          width: 1.3,
+                                        ),
+                                      ),
+                                      child: InkWell(
+                                        key: const ValueKey(
+                                          'home_notification_button',
+                                        ),
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                NotificationsInboxScreen(
+                                              onOpenActivity:
+                                                  widget.onOpenActivity,
+                                            ),
+                                          ),
+                                        ),
+                                        child: SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Icon(
+                                            unreadNotifications > 0
+                                                ? Icons
+                                                    .notifications_active_rounded
+                                                : Icons
+                                                    .notifications_none_rounded,
+                                            size: 21,
+                                            color: accent.onPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (unreadNotifications > 0)
+                                      Positioned(
+                                        top: -3,
+                                        right: -3,
+                                        child: IgnorePointer(
+                                          child: Container(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 18,
+                                              minHeight: 18,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.expense,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: Colors.white,
+                                                width: 1.6,
+                                              ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              unreadNotifications > 9
+                                                  ? '9+'
+                                                  : '$unreadNotifications',
+                                              style: const TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w900,
+                                                color: Colors.white,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -442,9 +531,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 category: provider
                                     .categoryById(previewTxs[i].categoryId),
                                 hideAmount: _hideAmounts,
-                                onTap: () => showTransactionFormSheet(
-                                  context,
-                                  initialTransaction: previewTxs[i],
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => TransactionDetailScreen(
+                                      transactionId: previewTxs[i].id,
+                                      initialTransaction: previewTxs[i],
+                                    ),
+                                  ),
                                 ),
                                 onDismissed: () => _handleDeleteWithUndo(
                                   context,

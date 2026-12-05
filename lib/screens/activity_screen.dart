@@ -11,8 +11,8 @@ import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../widgets/keyboard_inset_padding.dart';
 import '../widgets/payocatet_brand.dart';
-import '../widgets/transaction_form_sheet.dart';
 import '../widgets/transaction_tile.dart';
+import 'transaction_detail_screen.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
@@ -111,24 +111,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       child: Column(
                         children: [
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'Aktivitas',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: accent.onPrimary,
-                                  letterSpacing: -0.3,
-                                ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Aktivitas',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: accent.onPrimary,
+                                letterSpacing: -0.3,
                               ),
-                              const Spacer(),
-                              DarkMonthPill(
-                                selectedMonth: provider.selectedMonth,
-                                onPrevious: () => provider.changeMonth(-1),
-                                onNext: () => provider.changeMonth(1),
-                              ),
-                            ],
+                            ),
                           ),
                           const SizedBox(height: 14),
                           // Kotak Pencarian + Tombol Filter di kanan (gaya referensi)
@@ -248,65 +241,99 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ),
                     ],
                   ),
-                  // Strip Ringkasan Periode & Total Bersih (gaya referensi: Bulan Ini  -Rp543.000 >)
+                  // Baris Pemilih Bulan (< Des 2026 >) tepat di atas strip "Bulan Ini"
                   Material(
                     color: colorScheme.surfaceContainerLowest,
-                    child: InkWell(
-                      onTap: () => _openFilterSheet(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 13,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.65),
-                            ),
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Periode',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              DarkMonthPill(
+                                selectedMonth: provider.selectedMonth,
+                                onPrevious: () => provider.changeMonth(-1),
+                                onNext: () => provider.changeMonth(1),
+                                outlinedInDark: true,
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                provider.activityPeriodLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: colorScheme.outlineVariant
+                              .withValues(alpha: 0.45),
+                        ),
+                        // Strip Ringkasan Periode & Total Bersih (Bulan Ini  -Rp543.000 >)
+                        InkWell(
+                          onTap: () => _openFilterSheet(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: colorScheme.outlineVariant
+                                      .withValues(alpha: 0.65),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              Formatters.rupiah(netAmount, showSign: true),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: netAmount > 0
-                                    ? AppColors.income
-                                    : (netAmount < 0
-                                        ? accent.adaptiveLabel(isDark)
-                                        : colorScheme.onSurfaceVariant),
-                              ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    provider.activityPeriodLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  Formatters.rupiah(netAmount, showSign: true),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: netAmount > 0
+                                        ? AppColors.income
+                                        : (netAmount < 0
+                                            ? accent.adaptiveLabel(isDark)
+                                            : colorScheme.onSurfaceVariant),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: accent.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 17,
+                                    color: accent.onPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: accent.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.chevron_right_rounded,
-                                size: 17,
-                                color: accent.onPrimary,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   // Strip Tag Filter Aktif (muncul hanya saat ada filter aktif)
@@ -495,9 +522,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                   transaction: group.items[i],
                                   category: provider
                                       .categoryById(group.items[i].categoryId),
-                                  onTap: () => showTransactionFormSheet(
-                                    context,
-                                    initialTransaction: group.items[i],
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => TransactionDetailScreen(
+                                        transactionId: group.items[i].id,
+                                        initialTransaction: group.items[i],
+                                      ),
+                                    ),
                                   ),
                                   onDismissed: () => _handleDeleteWithUndo(
                                     context,

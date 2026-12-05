@@ -1,3 +1,4 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,10 +6,12 @@ import '../core/constants/app_colors.dart';
 import '../core/constants/app_theme_palette.dart';
 import '../core/constants/payment_methods.dart';
 import '../core/utils/formatters.dart';
+import '../core/utils/receipt_parser.dart';
 import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../services/receipt_scanner_service.dart';
 import 'category_icon_badge.dart';
 import 'keyboard_inset_padding.dart';
 
@@ -45,11 +48,13 @@ class TransactionFormSheet extends StatefulWidget {
     this.initialTransaction,
     this.initialType = TransactionType.expense,
     this.initialCategoryId,
+    this.scannerService,
   });
 
   final TransactionModel? initialTransaction;
   final TransactionType initialType;
   final String? initialCategoryId;
+  final ReceiptScannerService? scannerService;
 
   @override
   State<TransactionFormSheet> createState() => _TransactionFormSheetState();
@@ -69,6 +74,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   String? _selectedCategoryId;
   int _categoryPage = 0;
   bool _isSaving = false;
+  bool _isScanningReceipt = false;
+  String? _scanBannerMessage;
+  late final ReceiptScannerService _scannerService;
   bool _keypadExpanded = true;
   _KeypadMode _keypadMode = _KeypadMode.amount;
   bool _isShiftOn = true;
@@ -112,6 +120,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
   @override
   void initState() {
     super.initState();
+    _scannerService = widget.scannerService ?? ReceiptScannerService();
     final tx = widget.initialTransaction;
     _type = tx?.type ?? widget.initialType;
     _selectedDate = Formatters.stripTime(tx?.date ?? DateTime.now());
@@ -459,7 +468,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
         note: _noteController.text.trim(),
         paymentMethod: _paymentMethod,
         date: _selectedDate,
-        createdAt: existing?.createdAt,
+        createdAt: existing?.createdAt ?? DateTime.now(),
       );
       await provider.saveTransaction(tx);
       if (mounted) {
@@ -516,6 +525,235 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
     }
   }
 
+  Future<void> _openScanReceiptSourceSheet() async {
+    if (_isScanningReceipt) return;
+    final accent = context.accent;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final chosen = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: theme.colorScheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? accent.primary.withValues(alpha: 0.2)
+                            : accent.soft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.document_scanner_rounded,
+                        size: 20,
+                        color: accent.adaptiveLabel(isDark),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Scan Nota / Struk',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Nominal, nama toko & tanggal terisi otomatis secara offline.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ScanSourceOptionCard(
+                        key: const ValueKey('scan_source_camera'),
+                        icon: Icons.photo_camera_rounded,
+                        title: 'Kamera',
+                        subtitle: 'Foto struk langsung',
+                        accentColor: accent.adaptiveLabel(isDark),
+                        tintColor: isDark
+                            ? accent.primary.withValues(alpha: 0.16)
+                            : accent.soft,
+                        onTap: () =>
+                            Navigator.of(sheetCtx).pop(ImageSource.camera),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ScanSourceOptionCard(
+                        key: const ValueKey('scan_source_gallery'),
+                        icon: Icons.photo_library_rounded,
+                        title: 'Galeri',
+                        subtitle: 'Pilih foto struk',
+                        accentColor: accent.adaptiveLabel(isDark),
+                        tintColor: isDark
+                            ? accent.primary.withValues(alpha: 0.16)
+                            : accent.soft,
+                        onTap: () =>
+                            Navigator.of(sheetCtx).pop(ImageSource.gallery),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (chosen == null || !mounted) return;
+    await _scanReceipt(chosen);
+  }
+
+  Future<void> _scanReceipt(ImageSource source) async {
+    final provider = context.read<FinanceProvider>();
+    final expenseCategories =
+        provider.activeCategories(type: TransactionType.expense);
+
+    setState(() {
+      _isScanningReceipt = true;
+      _amountError = null;
+    });
+
+    try {
+      final result = await _scannerService.scanFromSource(
+        source: source,
+        activeExpenseCategories: expenseCategories,
+      );
+      if (!mounted) return;
+      if (result == null) return;
+
+      if (!result.hasUsefulData) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                _scannerService.isSupported
+                    ? 'Teks nota kurang terbaca. Coba foto lebih dekat dan terang.'
+                    : 'Scan nota otomatis tersedia di HP Android & iOS.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        return;
+      }
+
+      _applyScanResult(result, expenseCategories);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gagal membaca nota. Pastikan izin kamera atau galeri sudah aktif.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _isScanningReceipt = false);
+      }
+    }
+  }
+
+  void _applyScanResult(
+    ReceiptScanResult result,
+    List<CategoryModel> expenseCategories,
+  ) {
+    final filledParts = <String>[];
+
+    setState(() {
+      _type = TransactionType.expense;
+      _amountError = null;
+
+      if (result.totalAmount != null && result.totalAmount! > 0) {
+        _leftOperand = null;
+        _pendingOperator = null;
+        _currentDigits = result.totalAmount!.toString();
+        _syncAmountController();
+        filledParts.add('nominal');
+      }
+
+      if (result.merchantName != null &&
+          result.merchantName!.trim().isNotEmpty) {
+        final rawMerchant = result.merchantName!.trim();
+        final trimmed = rawMerchant.length > _maxNoteLength
+            ? rawMerchant.substring(0, _maxNoteLength).trim()
+            : rawMerchant;
+        _noteController.value = TextEditingValue(
+          text: trimmed,
+          selection: TextSelection.collapsed(offset: trimmed.length),
+        );
+        _isShiftOn = false;
+        filledParts.add('toko');
+      }
+
+      if (result.date != null) {
+        _selectedDate = Formatters.stripTime(result.date!);
+        filledParts.add('tanggal');
+      }
+
+      if (result.suggestedPaymentMethod != null) {
+        _paymentMethod = result.suggestedPaymentMethod!;
+      }
+
+      if (result.suggestedCategoryId != null &&
+          expenseCategories.any((c) => c.id == result.suggestedCategoryId)) {
+        _selectedCategoryId = result.suggestedCategoryId;
+      } else if (_selectedCategoryId == null ||
+          !expenseCategories.any((c) => c.id == _selectedCategoryId)) {
+        _selectedCategoryId =
+            expenseCategories.isNotEmpty ? expenseCategories.first.id : null;
+      }
+
+      final targetIdx = _selectedCategoryId != null
+          ? expenseCategories.indexWhere((c) => c.id == _selectedCategoryId)
+          : -1;
+      _categoryPage = targetIdx >= 0 ? targetIdx ~/ _categoriesPerPage : 0;
+
+      if (result.totalAmount != null && result.totalAmount! > 0) {
+        _scanBannerMessage =
+            'Hasil scan terisi (${filledParts.join(', ')}) — cek dulu sebelum simpan.';
+      } else {
+        _scanBannerMessage =
+            'Info nota terdeteksi — lengkapi nominal total sebelum simpan.';
+      }
+    });
+
+    if (_categoryPageController.hasClients) {
+      _categoryPageController.jumpToPage(_categoryPage);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -568,15 +806,78 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            _isEditing
-                                ? 'Edit Transaksi'
-                                : 'Catat ${_type.label}',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
+                          Expanded(
+                            child: Text(
+                              _isEditing
+                                  ? 'Edit Transaksi'
+                                  : 'Catat ${_type.label}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          if (!_isEditing) ...[
+                            const SizedBox(width: 8),
+                            Material(
+                              color: isDark
+                                  ? accent.primary.withValues(alpha: 0.18)
+                                  : accent.soft,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                key: const ValueKey('scan_receipt_button'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: _isScanningReceipt
+                                    ? null
+                                    : _openScanReceiptSourceSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: accent.primary
+                                          .withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_isScanningReceipt)
+                                        SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: accent.adaptiveLabel(isDark),
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          Icons.document_scanner_rounded,
+                                          size: 16,
+                                          color: accent.adaptiveLabel(isDark),
+                                        ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _isScanningReceipt
+                                            ? 'Memindai...'
+                                            : 'Scan Nota',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: accent.adaptiveLabel(isDark),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (_isEditing)
                             IconButton(
                               tooltip: 'Hapus transaksi',
@@ -610,6 +911,54 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                           }
                         },
                       ),
+                      if (_scanBannerMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          key: const ValueKey('scan_result_banner'),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? accent.primary.withValues(alpha: 0.16)
+                                : accent.soft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: accent.primary.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 16,
+                                color: accent.adaptiveLabel(isDark),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _scanBannerMessage!,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () =>
+                                    setState(() => _scanBannerMessage = null),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       // Grid Kategori 8 item per halaman (4x2) yang bisa digeser ke samping
                       Builder(
@@ -1823,6 +2172,76 @@ class _SegmentButton extends StatelessWidget {
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
             color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanSourceOptionCard extends StatelessWidget {
+  const _ScanSourceOptionCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accentColor,
+    required this.tintColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accentColor;
+  final Color tintColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: tintColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: accentColor, size: 22),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),

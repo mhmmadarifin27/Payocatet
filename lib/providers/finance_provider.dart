@@ -167,6 +167,20 @@ class FinanceProvider extends ChangeNotifier {
   List<CategoryModel> get allCategories => List.unmodifiable(_categories);
   List<TransactionModel> get monthTransactions =>
       List.unmodifiable(_monthTransactions);
+
+  /// Daftar transaksi nyata hari ini (tetap akurat meski pengguna sedang melihat bulan lain).
+  List<TransactionModel> get todayTransactions {
+    final now = DateTime.now();
+    final todayKey = Formatters.dateOnly(now);
+    final currentMonthSource = _monthCache[_monthKey(now.year, now.month)] ??
+        (_selectedMonth.year == now.year && _selectedMonth.month == now.month
+            ? _monthTransactions
+            : const <TransactionModel>[]);
+    return currentMonthSource
+        .where((t) => Formatters.dateOnly(t.date) == todayKey)
+        .toList(growable: false);
+  }
+
   List<RecurringTransaction> get recurringTransactions =>
       List.unmodifiable(_recurringTransactions);
   List<SavingsGoalModel> get savingsGoals => List.unmodifiable(_savingsGoals);

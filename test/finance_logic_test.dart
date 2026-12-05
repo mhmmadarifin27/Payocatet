@@ -2,8 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_application_1/core/constants/app_colors.dart';
 import 'package:flutter_application_1/core/constants/default_categories.dart';
+import 'package:flutter_application_1/core/constants/payment_methods.dart';
 import 'package:flutter_application_1/core/utils/formatters.dart';
+import 'package:flutter_application_1/core/utils/receipt_parser.dart';
 import 'package:flutter_application_1/core/utils/recurring_date_helper.dart';
+import 'package:flutter_application_1/models/app_notification_item.dart';
 import 'package:flutter_application_1/models/category_model.dart';
 import 'package:flutter_application_1/models/notification_settings.dart';
 import 'package:flutter_application_1/models/recurring_model.dart';
@@ -39,6 +42,118 @@ void main() {
       expect(AppColors.budgetProgressColor(0.99), AppColors.budgetWarning);
       expect(AppColors.budgetProgressColor(1.0), AppColors.budgetDanger);
       expect(AppColors.budgetProgressColor(1.3), AppColors.budgetDanger);
+    });
+
+    test('transactionTimestampId & fullDateTimeId memformat tanggal dan jam otomatis', () {
+      final txDate = DateTime(2026, 12, 3);
+      final createdAt = DateTime(2026, 12, 3, 19, 9);
+      expect(
+        Formatters.transactionTimestampId(txDate, createdAt),
+        '03 Des 2026 • 19:09',
+      );
+      expect(
+        Formatters.fullDateTimeId(txDate, createdAt),
+        'Kamis, 03 Des 2026 • 19:09',
+      );
+      expect(
+        Formatters.transactionTimestampId(txDate, null),
+        '03 Des 2026',
+      );
+    });
+  });
+
+  group('ReceiptParser (Scan Nota)', () {
+    final defaultExpenses = DefaultCategories.createDefaults()
+        .where((c) => c.type == TransactionType.expense)
+        .toList();
+    final refNow = DateTime(2026, 12, 5);
+
+    test('membaca struk minimarket Indomaret (GRAND TOTAL, tanggal, tunai, kategori Belanja)', () {
+      const sample = '''
+INDOMARET POINT SUDIRMAN
+Jl. Jenderal Sudirman No 12
+03/12/2026 19:09
+AQUA 600ML           4.500
+ROTI TAWAR          18.000
+SUSU UHT 1L         25.000
+SUBTOTAL            47.500
+GRAND TOTAL     Rp 47.500
+TUNAI               50.000
+KEMBALI              2.500
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.hasUsefulData, isTrue);
+      expect(result.totalAmount, 47500);
+      expect(result.merchantName, 'Indomaret Point Sudirman');
+      expect(result.date, DateTime(2026, 12, 3));
+      expect(result.suggestedPaymentMethod, PaymentMethods.cash);
+      expect(result.suggestedCategoryId, DefaultCategories.expShoppingId);
+    });
+
+    test('membaca struk kopi dengan desimal ,00 dan metode QRIS', () {
+      const sample = '''
+Kopi Kenangan
+Tanggal: 2026-12-03
+Kopi Kenangan Mantan (L)   28.000,00
+Roti Coklat                10.000,00
+TOTAL                      38.000,00
+Pembayaran: QRIS GoPay
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.totalAmount, 38000);
+      expect(result.merchantName, 'Kopi Kenangan');
+      expect(result.date, DateTime(2026, 12, 3));
+      expect(result.suggestedPaymentMethod, PaymentMethods.qris);
+      expect(result.suggestedCategoryId, DefaultCategories.expCoffeeId);
+    });
+
+    test('membaca bukti tagihan 2-baris TOTAL dan merchant PT INDOSAT Tbk', () {
+      const sample = '''
+BUKTI TRANSAKSI
+PT INDOSAT Tbk
+03 Des 2026 19:09
+Transfer BCA
+TOTAL
+Rp125.000
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.totalAmount, 125000);
+      expect(result.merchantName, 'PT INDOSAT Tbk');
+      expect(result.date, DateTime(2026, 12, 3));
+      expect(result.suggestedPaymentMethod, PaymentMethods.transfer);
+      expect(result.suggestedCategoryId, DefaultCategories.expBillsId);
+    });
+
+    test('tidak salah melewati nama toko yang diawali huruf Wa atau No', () {
+      const sample = '''
+Warung Makan Sederhana
+Nasi Rendang       25.000
+Total Bayar        25.000
+''';
+      final result = ReceiptParser.parse(
+        sample,
+        activeExpenseCategories: defaultExpenses,
+        referenceNow: refNow,
+      );
+
+      expect(result.merchantName, 'Warung Makan Sederhana');
+      expect(result.totalAmount, 25000);
+      expect(result.suggestedCategoryId, DefaultCategories.expFoodId);
     });
   });
 
@@ -420,6 +535,86 @@ void main() {
         );
         expect(deadlineSpec.scheduledAt, DateTime(2026, 5, 17, 9, 0));
         expect(deadlineSpec.body, contains('Rp 450.000'));
+      },
+    );
+
+    test(
+      'RealNotificationBuilder hanya membuat notifikasi dari data nyata tanpa data fiktif',
+      () {
+        final now = DateTime(2026, 5, 10, 10, 0);
+        final sampleTxToday = TransactionModel(
+          id: 'tx1',
+          categoryId: DefaultCategories.expFoodId,
+          type: TransactionType.expense,
+          amount: 25000,
+          note: 'Sarapan',
+          paymentMethod: 'Tunai',
+          date: now,
+        );
+
+        // Semua kondisi aman (sudah ada transaksi hari ini, tidak ada rutin/deadline) -> 0 notifikasi
+        final emptyInbox = RealNotificationBuilder.build(
+          hasFinanceInitialized: true,
+          permissionGranted: true,
+          settings: const NotificationSettings(),
+          todayTransactions: [sampleTxToday],
+          monthTransactions: [sampleTxToday],
+          recurringItems: const [],
+          categoryNames: const {},
+          savingsGoals: const [],
+          readIds: const {},
+          now: now,
+        );
+        expect(emptyInbox, isEmpty);
+
+        // Kondisi nyata: belum ada transaksi hari ini + tagihan rutin besok + target tabungan tercapai
+        final activeInbox = RealNotificationBuilder.build(
+          hasFinanceInitialized: true,
+          permissionGranted: true,
+          settings: const NotificationSettings(),
+          todayTransactions: const [],
+          monthTransactions: const [],
+          recurringItems: [
+            RecurringTransaction(
+              id: 'r1',
+              categoryId: DefaultCategories.expBillsId,
+              type: TransactionType.expense,
+              amount: 120000,
+              note: 'Wi-Fi Kost',
+              paymentMethod: 'QRIS',
+              frequency: RecurringFrequency.monthly,
+              startDate: DateTime(2026, 1, 11),
+              nextRunDate: DateTime(2026, 5, 11),
+              isActive: true,
+            ),
+          ],
+          categoryNames: const {DefaultCategories.expBillsId: 'Tagihan'},
+          savingsGoals: const [
+            SavingsGoalModel(
+              id: 'g1',
+              name: 'Sepatu Baru',
+              targetAmount: 500000,
+              currentAmount: 500000,
+              isCompleted: true,
+            ),
+          ],
+          readIds: const {},
+          now: now,
+        );
+
+        expect(activeInbox.length, 3);
+        expect(
+          activeInbox.any((n) => n.kind == AppNotificationKind.recurringDue && n.body.contains('Wi-Fi Kost')),
+          isTrue,
+        );
+        expect(
+          activeInbox.any((n) => n.kind == AppNotificationKind.savingsCompleted && n.title.contains('Sepatu Baru')),
+          isTrue,
+        );
+        expect(
+          activeInbox.any((n) => n.kind == AppNotificationKind.dailyReminder),
+          isTrue,
+        );
       },
     );
   });

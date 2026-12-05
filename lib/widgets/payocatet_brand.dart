@@ -93,7 +93,7 @@ class PayoCatetWordmark extends StatelessWidget {
   }
 }
 
-/// Pemilih bulan berbentuk pil Charcoal Dark (< Des 2026 >) sesuai panduan UI.
+/// Pemilih bulan berbentuk pil (< Des 2026 >) yang mengikuti warna tema aktif.
 class DarkMonthPill extends StatelessWidget {
   const DarkMonthPill({
     super.key,
@@ -101,25 +101,49 @@ class DarkMonthPill extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     this.outlinedInDark = false,
+    this.onColoredHeader = false,
   });
 
   final DateTime selectedMonth;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final bool outlinedInDark;
+  final bool onColoredHeader;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = context.accent;
+
+    final Color bgColor;
+    final Color fgColor;
+    final Border? border;
+
+    if (onColoredHeader) {
+      bgColor = accent.isLightForeground
+          ? Colors.black.withValues(alpha: 0.22)
+          : Colors.white.withValues(alpha: 0.36);
+      fgColor = accent.onPrimary;
+      border = Border.all(color: accent.onPrimary.withValues(alpha: 0.26));
+    } else if (isDark) {
+      bgColor = Color.lerp(AppColors.darkSurface, accent.primary, 0.34)!;
+      fgColor = Colors.white;
+      border = Border.all(
+        color: accent.darkAccent.withValues(alpha: outlinedInDark ? 0.45 : 0.30),
+      );
+    } else {
+      bgColor = accent.primary;
+      fgColor = accent.onPrimary;
+      border = null;
+    }
+
     return Container(
       height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: AppColors.charcoalDark,
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: outlinedInDark && isDark
-            ? Border.all(color: Colors.white.withValues(alpha: 0.14))
-            : null,
+        border: border,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -127,12 +151,12 @@ class DarkMonthPill extends StatelessWidget {
           InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: onPrevious,
-            child: const Padding(
-              padding: EdgeInsets.all(6),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
               child: Icon(
                 Icons.chevron_left_rounded,
                 size: 18,
-                color: Colors.white,
+                color: fgColor,
               ),
             ),
           ),
@@ -140,22 +164,22 @@ class DarkMonthPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               Formatters.monthShortYearId(selectedMonth),
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: fgColor,
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
           InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: onNext,
-            child: const Padding(
-              padding: EdgeInsets.all(6),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
               child: Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: Colors.white,
+                color: fgColor,
               ),
             ),
           ),

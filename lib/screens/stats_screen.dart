@@ -94,6 +94,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       const Spacer(),
                       DarkMonthPill(
                         selectedMonth: provider.selectedMonth,
+                        onColoredHeader: true,
                         onPrevious: () {
                           setState(() => _touchedIndex = -1);
                           provider.changeMonth(-1);

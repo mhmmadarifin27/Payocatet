@@ -26,6 +26,7 @@ class _MainNavigationState extends State<MainNavigation> {
   /// Posisi slot 0..4 pada navbar bawah (default di tengah: 2 = CATAT):
   /// 0 = Beranda, 1 = Aktivitas, 2 = CATAT, 3 = Statistik, 4 = Profil.
   int _activeNavSlot = 2;
+  bool _isOpeningCatat = false;
   final Set<int> _visitedTabs = {0};
 
   int _slotForTab(int index) => switch (index) {
@@ -47,11 +48,20 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   Future<void> _openCatatSheet() async {
+    if (_isOpeningCatat) return;
+    _isOpeningCatat = true;
     HapticFeedback.lightImpact();
-    if (_activeNavSlot != 2) {
-      setState(() => _activeNavSlot = 2);
+    try {
+      if (_activeNavSlot != 2) {
+        setState(() => _activeNavSlot = 2);
+        // Beri waktu singkat agar animasi gelombang lengkung ke CATAT terlihat jelas
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+        if (!mounted) return;
+      }
+      await showTransactionFormSheet(context);
+    } finally {
+      _isOpeningCatat = false;
     }
-    await showTransactionFormSheet(context);
   }
 
   Widget _buildTab(int index) {
